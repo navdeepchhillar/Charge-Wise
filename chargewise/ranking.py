@@ -61,6 +61,18 @@ class StationIn(BaseModel):
     network: Optional[str] = None
     inferred: List[str] = []
     price_estimated: bool = False
+    price_source: Optional[str] = None
+
+
+class Approach(BaseModel):
+    """How the car reaches a station on a planned trip (from chargewise/trip.py): driving along the route to
+    the junction, then the detour off it. Overrides the straight-line/OSRM-table distance for that station."""
+    road_km: float = Field(ge=0)
+    drive_min: float = Field(ge=0)
+    energy_kwh: float = Field(ge=0)
+    detour_km: float = Field(0, ge=0, description="extra km off the route, there and back")
+    along_km: float = Field(0, ge=0, description="km from here along the route to the junction")
+    source: Literal["road", "estimate"] = "estimate"
 
 
 class RankRequest(BaseModel):
@@ -88,6 +100,10 @@ class RankRequest(BaseModel):
     live: bool = Field(True, description="use the live availability feed (free plugs, faults)")
     sticky_id: Optional[str] = Field(None, description="the station currently recommended; it keeps a small "
                                      "bonus so the pick doesn't flip-flop between near-equal stations")
+    wh_per_km: Optional[float] = Field(None, ge=40, le=600, description="consumption override, e.g. the "
+                                       "speed-aware estimate for the current speed (chargewise/energy.py)")
+    approach: Optional[Dict[str, Approach]] = Field(None, description="per-station route approach (trip "
+                                                    "planning): these stations are ranked by route km + detour")
 
 
 def _speed_kmh(road: str, hour: int) -> float:
@@ -127,7 +143,7 @@ def rank(req: RankRequest) -> Dict:
     if req.vehicle_id not in data.VEHICLES:
         raise ValueError(f"Unknown vehicle '{req.vehicle_id}'")
     v = data.VEHICLES[req.vehicle_id]
-    cap, whkm = v["battery_kwh"], v["wh_per_km"]
+    cap, whkm = v["battery_kwh"], req.wh_per_km or v["wh_per_km"]
     route = data.route(req.route_id)["line"] if req.route_id else None
     here = (req.lat, req.lng)
     weights = WEIGHTS[req.preset]
@@ -140,7 +156,8 @@ def rank(req: RankRequest) -> Dict:
         station_list, source_used, warning = stations_for(req.source, req.lat, req.lng, req.radius_km)
     station_list = [enrich(st) for st in station_list]          # fill gaps (operator → plugs/power, typical price)
     straight_of = {st["id"]: haversine_km(here, (st["lat"], st["lng"])) for st in station_list}
-    in_radius = [st for st in station_list if straight_of[st["id"]] <= req.radius_km]
+    approach = req.approach or {}
+    in_radius = [st for st in station_list if st["id"] in approach or straight_of[st["id"]] <= req.radius_km]
     routed, route_warning = {}, None
     if req.road_routing:
         # real road distances for the nearest stations the car could actually use
@@ -153,7 +170,10 @@ def rank(req: RankRequest) -> Dict:
     for st in in_radius:
         straight = straight_of[st["id"]]
         road = st.get("road", "city")
-        if st["id"] in routed:
+        ap = approach.get(st["id"])
+        if ap is not None:
+            road_km, minutes, distance_source = ap.road_km, ap.drive_min, ap.source
+        elif st["id"] in routed:
             road_km, free_min = routed[st["id"]]
             minutes = free_min * data.SPEED_KMH[road] / _speed_kmh(road, req.hour)   # add rush-hour slowdown
             distance_source = "road"
@@ -162,7 +182,7 @@ def rank(req: RankRequest) -> Dict:
             minutes = road_km / _speed_kmh(road, req.hour) * 60
             distance_source = "estimate"
         hw = 1.12 if road == "highway" else 1.0           # highway speeds use more energy per km
-        energy = road_km * whkm / 1000 * SAFETY * hw
+        energy = ap.energy_kwh if ap is not None else road_km * whkm / 1000 * SAFETY * hw
         arrival = req.soc - energy / cap * 100
         arrive_total_min = req.hour * 60 + req.minute + minutes
         a_hour, a_day = int(arrive_total_min // 60) % 24, (req.day + int(arrive_total_min // 1440)) % 7
@@ -209,7 +229,14 @@ def rank(req: RankRequest) -> Dict:
             cons.append(f"Price not published (est. ₹{st['price_per_kwh']:g}/kWh, typical for this charger type)")
 
         detour_km, ahead = None, None
-        if route is not None:
+        if ap is not None:
+            detour_km, ahead = ap.detour_km, True
+            if ap.detour_km < 1.0:
+                reasons.append(f"On your route, {ap.along_km:.0f} km ahead")
+            else:
+                (reasons if ap.detour_km <= 6 else cons).append(
+                    f"{ap.along_km:.0f} km ahead, {ap.detour_km:.1f} km detour off your route")
+        elif route is not None:
             along, lateral = route.project((st["lat"], st["lng"]))
             ahead = along >= req.progress_km - 0.2
             back = 0.0 if ahead else (req.progress_km - along)
@@ -272,6 +299,7 @@ def rank(req: RankRequest) -> Dict:
             "total_min": round(minutes + wait + (charge_min or 0), 1), "live": live, "source": st.get("source"),
             "distance_source": distance_source, "data_quality": st["data_quality"], "inferred": st["inferred"],
             "network": st.get("network"), "price_estimated": st.get("price_estimated", False),
+            "price_source": st.get("price_source"),
             "components": {k: round(x, 3) for k, x in comp.items()}, "reasons": reasons, "cons": cons,
         })
 

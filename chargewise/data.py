@@ -97,16 +97,32 @@ def kind_at(route_id: str, d_km: float) -> str:
     return r["kinds"][i]
 
 
-# ── Vehicles (approximate public specs; consumption is a typical real-world figure) ───────────
+# ── Vehicles (approximate public specs) ─────────────────────────────────────────────
+# battery_kwh = usable capacity; wh_per_km = typical real-world mixed driving with A/C (the planning baseline);
+# mass_kg / cd / area_m2 shape how consumption grows with speed (chargewise/energy.py). All figures are
+# approximate public data, good for estimates only: they are not read from the car.
+def _v(name, body, kwh, whkm, conns, ac, dc, mass, cd, area, aliases):
+    return {"name": name, "body": body, "battery_kwh": kwh, "wh_per_km": whkm, "connectors": conns,
+            "max_ac_kw": ac, "max_dc_kw": dc, "mass_kg": mass, "cd": cd, "area_m2": area, "aliases": aliases}
+
+
+CCS = ["CCS2", "Type 2"]
 VEHICLES: Dict[str, Dict] = {
-    "nexon-ev": {"name": "Tata Nexon EV (LR)", "battery_kwh": 40.5, "wh_per_km": 145, "connectors": ["CCS2", "Type 2"],
-                 "max_ac_kw": 7.2, "max_dc_kw": 50},
-    "mg-zs-ev": {"name": "MG ZS EV", "battery_kwh": 50.3, "wh_per_km": 160, "connectors": ["CCS2", "Type 2"],
-                 "max_ac_kw": 7.4, "max_dc_kw": 76},
-    "ioniq-5": {"name": "Hyundai Ioniq 5", "battery_kwh": 72.6, "wh_per_km": 170, "connectors": ["CCS2", "Type 2"],
-                "max_ac_kw": 11, "max_dc_kw": 220},
-    "byd-atto-3": {"name": "BYD Atto 3", "battery_kwh": 60.5, "wh_per_km": 155, "connectors": ["CCS2", "Type 2"],
-                   "max_ac_kw": 7, "max_dc_kw": 80},
+    "mg-comet": _v("MG Comet EV", "Micro hatch", 17.3, 100, ["Type 2"], 3.3, 0, 815, 0.36, 2.05, ["comet"]),
+    "tiago-ev": _v("Tata Tiago EV (LR)", "Hatchback", 24.0, 115, CCS, 7.2, 25, 1235, 0.33, 2.15, ["tiago"]),
+    "ec3": _v("Citroën ë-C3", "Hatchback", 29.2, 125, CCS, 3.3, 30, 1316, 0.35, 2.3, ["ec3", "e c3", "citroen"]),
+    "punch-ev": _v("Tata Punch EV (LR)", "Compact SUV", 35.0, 135, CCS, 7.2, 50, 1365, 0.35, 2.4, ["punch"]),
+    "nexon-ev": _v("Tata Nexon EV (LR)", "Compact SUV", 40.5, 145, CCS, 7.2, 50, 1400, 0.34, 2.45, ["nexon"]),
+    "mg-windsor": _v("MG Windsor EV", "Crossover", 38.0, 140, CCS, 7.4, 45, 1550, 0.30, 2.5, ["windsor"]),
+    "xuv400": _v("Mahindra XUV400", "SUV", 39.4, 150, CCS, 7.2, 50, 1580, 0.36, 2.6, ["xuv400", "xuv 400", "xuv"]),
+    "mg-zs-ev": _v("MG ZS EV", "SUV", 50.3, 160, CCS, 7.4, 76, 1620, 0.34, 2.6, ["zs", "mg zs"]),
+    "creta-ev": _v("Hyundai Creta Electric (LR)", "SUV", 51.4, 145, CCS, 11, 100, 1630, 0.33, 2.6, ["creta"]),
+    "byd-atto-3": _v("BYD Atto 3", "SUV", 60.5, 155, CCS, 7, 80, 1750, 0.29, 2.6, ["atto", "atto 3", "atto3"]),
+    "be-6": _v("Mahindra BE 6", "SUV", 79.0, 150, CCS, 11, 175, 2000, 0.27, 2.6, ["be 6", "be6"]),
+    "ioniq-5": _v("Hyundai Ioniq 5", "SUV", 72.6, 170, CCS, 11, 220, 2000, 0.29, 2.7, ["ioniq", "ioniq 5"]),
+    "kia-ev6": _v("Kia EV6", "Crossover", 84.0, 165, CCS, 11, 240, 2000, 0.28, 2.6, ["ev6", "ev 6", "kia"]),
+    "byd-seal": _v("BYD Seal", "Sedan", 82.5, 150, CCS, 7, 150, 2185, 0.22, 2.4, ["seal"]),
+    "tesla-model-y": _v("Tesla Model Y (LR)", "SUV", 75.0, 155, CCS, 11, 250, 1980, 0.23, 2.6, ["model y", "tesla"]),
 }
 
 # ── Stations ─────────────────────────────────────────────────────────────────────

@@ -1,0 +1,148 @@
+"""Place name → coordinates, with free geocoders only.
+
+  1. Nominatim (OpenStreetMap): free, no key; policy = max 1 request/second + an identifying User-Agent,
+     which chargewise.net enforces. Results are cached for a day.
+  2. Photon (komoot, also OpenStreetMap data): free, no key; used when Nominatim fails or finds nothing.
+
+Spoken destinations are messy ("Gurgaon sector 65 at Suncity"), so we try a few variants of the query
+(old city names → current ones, "A at B" → "B, A") and bias results towards the user's position.
+"""
+from __future__ import annotations
+
+import os
+import re
+from typing import Dict, List, Optional, Tuple
+
+from . import net
+from .geo import haversine_km
+
+NOMINATIM_URL = os.environ.get("NOMINATIM_URL", "https://nominatim.openstreetmap.org").rstrip("/")
+PHOTON_URL = os.environ.get("PHOTON_URL", "https://photon.komoot.io").rstrip("/")
+TTL_S = 86400
+
+# old / colloquial names → names in OpenStreetMap
+ALIASES = {
+    "gurgaon": "gurugram", "bangalore": "bengaluru", "bombay": "mumbai", "calcutta": "kolkata",
+    "madras": "chennai", "mysore": "mysuru", "poona": "pune", "baroda": "vadodara", "trivandrum":
+    "thiruvananthapuram", "cochin": "kochi", "mangalore": "mangaluru", "belgaum": "belagavi",
+    "allahabad": "prayagraj", "simla": "shimla", "pondicherry": "puducherry", "ncr": "delhi",
+}
+
+
+def variants(query: str) -> List[str]:
+    """A few rewrites of a spoken place, most specific first, without duplicates."""
+    q = re.sub(r"\s+", " ", query).strip(" .,")
+    out: List[str] = []
+
+    def add(x: str) -> None:
+        x = re.sub(r"\s+", " ", x).strip(" ,.")
+        if x and x.lower() not in (o.lower() for o in out):
+            out.append(x)
+
+    def alias(x: str) -> str:
+        return re.sub(r"\b(" + "|".join(ALIASES) + r")\b", lambda m: ALIASES[m.group(1).lower()], x, flags=re.I)
+
+    # "Gurgaon sector 65 at suncity" → "suncity, Gurgaon sector 65"
+    m = re.match(r"(.+?)\s+(?:at|near|in|opposite|behind)\s+(.+)$", q, re.I)
+    if m:
+        a, b = m.group(1), m.group(2)
+        add(f"{alias(b)}, {alias(a)}")
+        add(f"{b}, {a}")
+        add(alias(a)); add(alias(b))
+    add(alias(q)); add(q)
+    # "sector 65 gurugram" also as "sector 65, gurugram"
+    for x in list(out):
+        m2 = re.match(r"(.*\bsector\s*\d+[a-z]?)\s+(.+)$", x, re.I)
+        if m2:
+            add(f"{m2.group(1)}, {m2.group(2)}")
+    return out[:6]
+
+
+def _nominatim(q: str, near: Optional[Tuple[float, float]], country: Optional[str]) -> List[Dict]:
+    params = {"q": q, "format": "jsonv2", "limit": 6, "addressdetails": 1}
+    if country:
+        params["countrycodes"] = country
+    if near:
+        lat, lng = near            # prefer (not restrict to) results within ~150 km
+        params["viewbox"] = f"{lng - 1.5},{lat + 1.5},{lng + 1.5},{lat - 1.5}"
+    r = net.get_json(f"{NOMINATIM_URL}/search", params=params, ttl=TTL_S, timeout=8, retries=1)
+    return [{"name": x.get("name") or x.get("display_name", "").split(",")[0], "address": x.get("display_name", ""),
+             "lat": float(x["lat"]), "lng": float(x["lon"]), "type": x.get("type") or x.get("category"),
+             "importance": float(x.get("importance") or 0), "source": "Nominatim (OpenStreetMap)",
+             "stale": r.stale} for x in r.data]
+
+
+def _photon(q: str, near: Optional[Tuple[float, float]]) -> List[Dict]:
+    params = {"q": q, "limit": 6, "lang": "en"}
+    if near:
+        params.update({"lat": near[0], "lon": near[1]})
+    r = net.get_json(f"{PHOTON_URL}/api/", params=params, ttl=TTL_S, timeout=8, retries=1)
+    out = []
+    for f in r.data.get("features", []):
+        p, (lng, lat) = f.get("properties", {}), f["geometry"]["coordinates"][:2]
+        addr = ", ".join(x for x in (p.get("name"), p.get("street"), p.get("district"), p.get("city"), p.get("state"),
+                                     p.get("country")) if x)
+        out.append({"name": p.get("name") or addr.split(",")[0], "address": addr, "lat": lat, "lng": lng,
+                    "type": p.get("osm_value"), "importance": 0.3, "source": "Photon (OpenStreetMap)", "stale": r.stale})
+    return out
+
+
+STOPWORDS = {"at", "near", "in", "the", "of", "to", "opposite", "behind", "road", "city", "and"}
+
+
+def _tokens(q: str) -> List[str]:
+    t = re.sub(r"\b(" + "|".join(ALIASES) + r")\b", lambda m: ALIASES[m.group(1).lower()], q.lower())
+    return [w for w in re.findall(r"[a-z0-9]+", t) if w not in STOPWORDS and len(w) > 1]
+
+
+def _match(query: str, r: Dict) -> float:
+    """How much of what the user said is in the result's address: numbers (sector 65) count triple."""
+    toks = _tokens(query)
+    if not toks:
+        return 0.0
+    addr = set(re.findall(r"[a-z0-9]+", (r.get("address", "") + " " + r.get("name", "")).lower()))
+    got = sum((3 if w.isdigit() else 1) for w in toks if w in addr)
+    return got / sum((3 if w.isdigit() else 1) for w in toks)
+
+
+def _order(results: List[Dict], near: Optional[Tuple[float, float]], query: str) -> List[Dict]:
+    seen, uniq = set(), []
+    for r in results:
+        k = (round(r["lat"], 4), round(r["lng"], 4))
+        if k not in seen:
+            seen.add(k); uniq.append(r)
+    for r in uniq:
+        r["distance_km"] = round(haversine_km(near, (r["lat"], r["lng"])), 1) if near else None
+        r["match"] = round(_match(query, r), 2)
+    # words the user said matter most; then relevance; a far-away namesake loses to a nearby one
+    uniq.sort(key=lambda r: -(2.0 * r["match"] + r["importance"] +
+                              (0.6 / (1 + (r["distance_km"] or 0) / 60) if near else 0)))
+    return uniq
+
+
+def geocode(query: str, near: Optional[Tuple[float, float]] = None, country: Optional[str] = None) -> Dict:
+    """{"query", "results": [...best first], "used": variants that answered, "note", "warning"}"""
+    errors: List[str] = []
+    answered, found, used, stale = False, [], [], False
+    for q in variants(query)[:4]:
+        for name, fn in (("Nominatim", lambda: _nominatim(q, near, country)), ("Photon", lambda: _photon(q, near))):
+            try:
+                res = fn()
+            except net.UpstreamError as e:
+                errors.append(f"{name}: {e.reason}")
+                continue
+            answered = True
+            if res:
+                found += res; used.append(q); stale = stale or res[0]["stale"]
+                break                       # one provider per variant is enough
+        if found and max(_match(query, r) for r in found) >= 0.99:
+            break                           # everything the user said is matched: stop asking
+    if not answered:
+        raise net.UpstreamError("geocoder", "; ".join(dict.fromkeys(errors)))
+    ordered = _order(found, near, query)[:5]
+    note = None
+    if ordered and ordered[0]["match"] < 0.99:
+        note = (f"Couldn't find exactly \"{query}\" in OpenStreetMap; using {ordered[0]['name']} "
+                f"({ordered[0]['address'][:80]}). Pick another below if that's wrong.")
+    return {"query": query, "used": used, "results": ordered, "note": note,
+            "warning": "Showing a saved result (geocoder unreachable)." if stale else None}

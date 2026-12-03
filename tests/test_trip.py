@@ -1,0 +1,357 @@
+"""v3 trip assistant: intent parser, energy model, geocoding, reliability layer, trip planner, status, API.
+All external services (Nominatim, Photon, OSRM, Overpass) are mocked: no network."""
+import io
+import urllib.error
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import app
+from chargewise import data, energy, geocode, net, providers, status, trip
+from chargewise.intent import parse
+from chargewise.ranking import StationIn
+
+client = TestClient(app)
+
+
+# ── intent parser ─────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("text,intents,slots", [
+    ("I'm going to Gurgaon sector 65 at suncity. I have 25% battery.", {"set_battery", "plan_trip"},
+     {"battery_pct": 25, "destination": "Gurgaon sector 65 at suncity"}),
+    ("Take me to Mysore palace with 40 percent battery and keep 15% reserve", {"plan_trip", "set_battery", "set_reserve"},
+     {"battery_pct": 40, "reserve_pct": 15, "destination": "Mysore palace"}),
+    ("battery is twenty five percent", {"set_battery"}, {"battery_pct": 25}),
+    ("my battery is at 62", {"set_battery"}, {"battery_pct": 62}),
+    ("charge up to 90%", {"set_target"}, {"target_pct": 90}),
+    ("set reserve to 12 percent and charge to 85 percent", {"set_reserve", "set_target"}, {"reserve_pct": 12, "target_pct": 85}),
+    ("I drive a Tata Nexon", {"set_vehicle"}, {"vehicle_id": "nexon-ev"}),
+    ("switch to ioniq 5", {"set_vehicle"}, {"vehicle_id": "ioniq-5"}),
+    ("prefer cheapest chargers", {"set_preset"}, {"preset": "cheapest"}),
+    ("turn off the AC", {"set_ac"}, {"ac": False}),
+    ("mute", {"set_voice"}, {"voice": False}),
+    ("turn on voice", {"set_voice"}, {"voice": True}),
+    ("find the nearest charger", {"find_nearby"}, {}),
+    ("start the ride", {"start_ride"}, {}),
+    ("stop navigation", {"stop_ride"}, {}),
+    ("the charger is not working", {"report_issue"}, {}),
+    ("how much battery do I have", {"ask_battery"}, {}),
+    ("when will I reach", {"ask_eta"}, {}),
+    ("from Connaught Place to Cyber Hub Gurgaon", {"plan_trip"}, {"origin": "Connaught Place", "destination": "Cyber Hub Gurgaon"}),
+    ("mujhe Noida sector 18 jana hai", {"plan_trip"}, {"destination": "Noida sector 18"}),
+    ("drive to Jaipur at 100 km/h, cheapest chargers, reserve 15", {"plan_trip", "set_speed", "set_preset"},
+     {"highway_kmh": 100, "preset": "cheapest", "destination": "Jaipur"}),
+    ("Connaught Place", {"plan_trip"}, {"destination": "Connaught Place"}),
+])
+def test_intent_parser(text, intents, slots):
+    r = parse(text)
+    assert set(r["intents"]) == intents
+    for k, v in slots.items():
+        assert r["slots"][k] == v, (k, r["slots"])
+
+
+def test_battery_is_not_confused_with_reserve_or_target():
+    s = parse("I have 30% battery, keep 10% reserve and charge up to 90%")["slots"]
+    assert (s["battery_pct"], s["reserve_pct"], s["target_pct"]) == (30, 10, 90)
+
+
+def test_small_talk_is_unknown():
+    assert parse("hello")["intents"] == ["unknown"]
+
+
+# ── energy model ──────────────────────────────────────────────────────────────
+def test_mixed_figure_at_reference_speed():
+    for vid, v in data.VEHICLES.items():
+        assert energy.wh_per_km(vid, 50) == pytest.approx(v["wh_per_km"], rel=0.01)
+
+
+def test_faster_driving_drains_faster():
+    for vid in data.VEHICLES:
+        w = [energy.wh_per_km(vid, s) for s in (50, 80, 100, 120)]
+        assert w == sorted(w) and 1.1 < w[2] / w[0] < 1.5 and w[3] / w[0] < 1.8
+
+
+def test_crawl_costs_more_than_steady_city_driving_and_ac_off_saves():
+    assert energy.wh_per_km("nexon-ev", 10) > energy.wh_per_km("nexon-ev", 40)
+    assert energy.wh_per_km("nexon-ev", 30, ac=False) < energy.wh_per_km("nexon-ev", 30)
+
+
+def test_aerodynamic_car_suffers_less_at_speed():
+    ratio = lambda v: energy.wh_per_km(v, 120) / energy.wh_per_km(v, 50)  # noqa: E731
+    assert ratio("byd-seal") < ratio("xuv400")
+
+
+def test_curve_interpolation_and_cumulative_energy():
+    assert energy.interp("mg-zs-ev", 52.5) == pytest.approx((energy.wh_per_km("mg-zs-ev", 50) + energy.wh_per_km("mg-zs-ev", 55)) / 2, abs=0.1)
+    cum = energy.segment_energy_kwh("mg-zs-ev", [10, 10], [50, 100])
+    assert cum[0] == 0 and cum[2] > cum[1] * 2 - 0.01
+
+
+# ── reliability layer ─────────────────────────────────────────────────────────
+@pytest.fixture
+def fresh_net(monkeypatch):
+    net.reset()
+    monkeypatch.setattr(net.time, "sleep", lambda s: None)
+    yield
+    net.reset()
+
+
+def _http_error(code):
+    return urllib.error.HTTPError("http://x", code, "err", {}, io.BytesIO(b""))
+
+
+def test_cache_retry_and_stale(fresh_net, monkeypatch):
+    calls = []
+
+    def flaky(req, timeout):
+        calls.append(1)
+        if len(calls) == 1:
+            raise _http_error(503)
+        return {"ok": len(calls)}
+    monkeypatch.setattr(net, "_open", flaky)
+    assert net.get_json("https://a.test/x", ttl=60).data == {"ok": 2}          # retried after a 503
+    assert net.get_json("https://a.test/x", ttl=60).cached                       # second call from cache
+    monkeypatch.setattr(net, "_open", lambda r, t: (_ for _ in ()).throw(_http_error(500)))
+    r = net.get_json("https://a.test/x", ttl=0)                                  # expired + failing ⇒ stale answer
+    assert r.stale and r.data == {"ok": 2}
+
+
+def test_circuit_breaker_skips_dead_host(fresh_net, monkeypatch):
+    n = []
+    monkeypatch.setattr(net, "_open", lambda r, t: (n.append(1), (_ for _ in ()).throw(TimeoutError()))[1])
+    for i in range(net.BREAKER_FAILS):
+        with pytest.raises(net.UpstreamError):
+            net.get_json(f"https://dead.test/{i}", retries=0)
+    before = len(n)
+    with pytest.raises(net.UpstreamError, match="skipped"):
+        net.get_json("https://dead.test/again")
+    assert len(n) == before and net.status()["dead.test"]["circuit_open"]
+
+
+def test_client_errors_are_not_retried(fresh_net, monkeypatch):
+    n = []
+    monkeypatch.setattr(net, "_open", lambda r, t: (n.append(1), (_ for _ in ()).throw(_http_error(404)))[1])
+    with pytest.raises(net.UpstreamError):
+        net.get_json("https://b.test/missing", retries=3)
+    assert len(n) == 1
+
+
+# ── geocoding ─────────────────────────────────────────────────────────────────
+def test_variants_rewrite_spoken_places():
+    v = geocode.variants("Gurgaon sector 65 at Suncity")
+    assert v[0] == "Suncity, gurugram sector 65" and "gurugram sector 65" in v
+
+
+def _res(name, addr, lat=28.4, lng=77.0, imp=0.3):
+    return {"name": name, "address": addr, "lat": lat, "lng": lng, "type": "x", "importance": imp,
+            "source": "test", "stale": False}
+
+
+def test_geocode_prefers_results_matching_what_was_said(monkeypatch):
+    def nom(q, near, country):
+        if q.startswith("Suncity"):
+            return [_res("Suncity Trade Tower", "Suncity Trade Tower, Sector 21, Gurugram", 28.51, 77.07, 0.5)]
+        if q == "gurugram sector 65":
+            return [_res("Sector 65", "Sector 65, Gurugram, Haryana", 28.39, 77.07, 0.3)]
+        return []
+    monkeypatch.setattr(geocode, "_nominatim", nom)
+    monkeypatch.setattr(geocode, "_photon", lambda q, near: [])
+    g = geocode.geocode("Gurgaon sector 65 at Suncity", (28.61, 77.23))
+    assert g["results"][0]["name"] == "Sector 65" and g["note"]          # the sector number wins, and we say so
+
+
+def test_geocode_falls_back_to_photon_and_fails_cleanly(monkeypatch):
+    def down(*a):
+        raise net.UpstreamError("nominatim", "HTTP 503")
+    monkeypatch.setattr(geocode, "_nominatim", down)
+    monkeypatch.setattr(geocode, "_photon", lambda q, near: [_res("Mysuru Palace", "Mysuru Palace, Mysuru")])
+    assert geocode.geocode("Mysore palace")["results"][0]["name"] == "Mysuru Palace"
+    monkeypatch.setattr(geocode, "_photon", down)
+    with pytest.raises(net.UpstreamError):
+        geocode.geocode("Mysore palace")
+
+
+# ── open-data helpers ─────────────────────────────────────────────────────────
+@pytest.mark.parametrize("text,price", [("18 INR/kWh", 18), ("₹21.5 per kWh", 21.5), ("Rs 19/unit + GST", 19),
+                                        ("free", 0), ("₹2/min", None), ("", None), ("10 EUR/kWh", None)])
+def test_price_parsing(text, price):
+    assert providers.parse_price_per_kwh(text) == price
+
+
+def test_osm_charge_tag_becomes_a_real_price():
+    st = providers.map_osm({"type": "node", "id": 9, "lat": 12.9, "lon": 77.6,
+                            "tags": {"amenity": "charging_station", "socket:type2_combo": "1", "charge": "20 INR/kWh"}})
+    assert st["price_per_kwh"] == 20 and st["price_source"] == "OpenStreetMap"
+
+
+def test_polyline_encoding_matches_google_reference():
+    pts = [(38.5, -120.2), (40.7, -120.95), (43.252, -126.453)]
+    assert providers.encode_polyline(pts) == "_p~iF~ps|U_ulLnnqC_mqNvxq`@"
+
+
+def test_corridor_boxes_cover_the_route():
+    line = data.route("mysuru-highway")["line"]
+    boxes = providers.corridor_boxes(line.points, 5, 30)
+    assert len(boxes) >= 4
+    for p in line.points[::25]:
+        assert any(s <= p[0] <= n and w <= p[1] <= e for s, w, n, e in boxes)
+    assert all("nwr[\"amenity\"=\"charging_station\"]" in q for q in providers.corridor_queries(line.points, 5))
+
+
+# ── trip planner ──────────────────────────────────────────────────────────────
+HWY = data.route("mysuru-highway")
+START, END = HWY["line"].points[0], HWY["line"].points[-1]
+
+
+@pytest.fixture
+def offline_trip(monkeypatch):
+    pts = HWY["line"].points
+    seg = [b - a for a, b in zip(HWY["line"].cum, HWY["line"].cum[1:])]
+    route = {"points": pts, "dist_km": seg, "speed_kmh": [70.0] * len(seg), "source": "osrm"}
+    monkeypatch.setattr(trip, "drive_route", lambda a, b: (route, None))
+    monkeypatch.setattr(trip, "detour_table", lambda pairs: {})
+
+    def corridor(path, radius):
+        return [s for s in data.stations() if trip.Polyline(path).project((s["lat"], s["lng"]))[1] <= radius], ["test"], []
+    monkeypatch.setattr(trip, "corridor_stations", corridor)
+    return route
+
+
+def _req(**kw):
+    base = dict(lat=START[0], lng=START[1], dest_lat=END[0], dest_lng=END[1], destination_name="Mysuru",
+                soc=35, vehicle_id="nexon-ev", hour=10, live=False)
+    base.update(kw)
+    return trip.TripRequest(**base)
+
+
+def test_low_battery_trip_needs_a_reachable_stop(offline_trip):
+    p = trip.plan(_req())
+    assert p["status"] == "needs_charging" and p["stops"]
+    s1 = p["stops"][0]
+    assert s1["arrival_pct"] >= 10 and s1["charge_to_pct"] <= 100
+    assert p["arrival"]["pct"] >= 10 - 0.5                                 # reaches with the reserve
+    assert p["energy"]["soc_is_estimate"] and len(p["disclaimers"]) == 2
+    assert "charging stop" in p["speech"] and "google.com/maps/dir" in p["google_maps_url"]
+    assert all(c["eligibility"] in {"eligible", "verify", "excluded"} for c in p["corridor"]["stations"])
+
+
+def test_full_battery_needs_no_stop(offline_trip):
+    p = trip.plan(_req(soc=95))
+    assert p["status"] == "ok" and not p["stops"] and "No charging needed" in p["speech"]
+
+
+def test_faster_cruise_and_ac_change_the_energy(offline_trip):
+    slow = trip.plan(_req(soc=95))["energy"]["kwh_needed"]
+    fast = trip.plan(_req(soc=95, highway_kmh=120))["energy"]["kwh_needed"]
+    no_ac = trip.plan(_req(soc=95, ac=False))["energy"]["kwh_needed"]
+    assert fast > slow * 1.2 and no_ac < slow
+
+
+def test_hopeless_trip_is_infeasible_and_says_why(offline_trip):
+    p = trip.plan(_req(soc=11))
+    assert p["status"] == "infeasible" and p["alert"]["level"] == "stranded" and "No usable charger" in p["alert"]["message"]
+
+
+def test_reported_station_is_avoided(offline_trip):
+    first = trip.plan(_req())["stops"][0]["station"]["id"]
+    again = trip.plan(_req(avoid_ids=[first]))
+    assert all(s["station"]["id"] != first for s in again["stops"])
+    assert all(c["id"] != first for c in again["corridor"]["stations"])
+
+
+def test_replan_reuses_route_and_reroutes_when_off_it(offline_trip, monkeypatch):
+    p = trip.plan(_req())
+    route = trip.RouteIn(**{k: p["route"][k] for k in ("path", "speed_kmh", "source")}, destination=p["destination"])
+    mid = HWY["line"].point_at(40)[0]
+    calls = []
+    monkeypatch.setattr(trip, "drive_route", lambda a, b: (calls.append(a), (offline_trip, None))[1])
+    on = trip.plan(_req(lat=mid[0], lng=mid[1], route=route, dest_lat=None, dest_lng=None, soc=30))
+    assert not calls and on["route"]["progress_km"] == pytest.approx(40, abs=1) and not on["route"]["rerouted"]
+    off = trip.plan(_req(lat=mid[0] + 0.05, lng=mid[1], route=route, dest_lat=None, dest_lng=None, soc=30))
+    assert calls and off["route"]["rerouted"]
+
+
+def test_sticky_next_stop_is_kept_when_close(offline_trip):
+    p = trip.plan(_req())
+    alt = next(c for c in p["corridor"]["stations"] if c["eligibility"] == "eligible" and c["id"] != p["stops"][0]["station"]["id"])
+    p2 = trip.plan(_req(sticky_next_id=alt["id"]))
+    assert p2["stops"][0]["station"]["id"] in {alt["id"], p["stops"][0]["station"]["id"]}
+
+
+def test_missing_station_data_is_not_called_infeasible(offline_trip, monkeypatch):
+    monkeypatch.setattr(trip, "corridor_stations", lambda path, r: ([], [], ["OpenStreetMap: HTTP 504"]))
+    p = trip.plan(_req(soc=20, synthetic_fallback=False))
+    assert p["corridor"]["complete"] is False and "browser_fallback" in p
+    assert p["alert"]["level"] == "plan" and "couldn't be loaded" in p["alert"]["message"]
+
+
+def test_destination_by_name_and_candidates(offline_trip, monkeypatch):
+    monkeypatch.setattr(trip.geocode, "geocode", lambda q, near=None, country=None: {
+        "results": [dict(_res("Mysuru Palace", "Mysuru", END[0], END[1]), distance_km=1),
+                    dict(_res("Mysuru Zoo", "Mysuru", END[0], END[1]), distance_km=2)], "warning": None, "note": None})
+    p = trip.plan(_req(dest_lat=None, dest_lng=None, destination_query="Mysore palace", soc=95))
+    assert p["destination"]["name"] == "Mysuru Palace" and p["destination_candidates"][0]["name"] == "Mysuru Zoo"
+
+
+# ── status re-check ───────────────────────────────────────────────────────────
+def test_status_never_claims_verified(monkeypatch):
+    syn = [StationIn(**s) for s in data.stations()[:3]]
+    osm = StationIn(id="osm-n123", name="Gone", lat=12.9, lng=77.6, source="openstreetmap")
+    monkeypatch.setattr(providers, "overpass_elements", lambda q: [])          # no longer in OpenStreetMap
+    status._cache.clear()
+    r = status.check(syn + [osm], 2, 10, 0)
+    assert all(v["verified"] is False for v in r.values())
+    assert r["osm-n123"]["ok"] is False and r["osm-n123"]["status"] == "offline"
+    assert r[syn[0].id]["source"].startswith("simulated")
+
+
+def test_status_failure_is_unknown_not_fine(monkeypatch):
+    def boom(q):
+        raise RuntimeError("down")
+    monkeypatch.setattr(providers, "overpass_elements", boom)
+    status._cache.clear()
+    r = status.check([StationIn(id="osm-n5", name="X", lat=1, lng=1, source="openstreetmap")], 2, 10, 0)
+    assert r["osm-n5"]["status"] == "unknown" and "Couldn't re-check" in r["osm-n5"]["note"]
+
+
+def test_synthetic_fault_is_reported():
+    st = data.stations()[12]
+    for tick in range(2016):
+        day, rest = divmod(tick * 5, 1440)
+        r = status.check([StationIn(**st)], day % 7, rest // 60, rest % 60)[st["id"]]
+        if r["status"] == "fault":
+            assert r["ok"] is False
+            return
+    pytest.skip("no fault in a week for this station")
+
+
+# ── HTTP layer ────────────────────────────────────────────────────────────────
+def test_api_intent_and_energy_and_vehicles():
+    j = client.post("/api/intent", json={"text": "Going to Agra, I have 40% battery"}).json()
+    assert j["slots"] == {"battery_pct": 40, "destination": "Agra"}
+    e = client.get("/api/energy/nexon-ev?speed=100").json()
+    assert e["estimate"] and e["wh_per_km"] > 145
+    assert client.get("/api/energy/nope").status_code == 404
+    v = client.get("/api/vehicles").json()
+    assert len(v) >= 12 and all(len(x["consumption"]["wh_per_km_ac"]) == len(x["consumption"]["speeds_kmh"]) for x in v)
+    h = client.get("/api/health").json()
+    assert h["version"] == "3.0.0" and h["disclaimers"]
+
+
+def test_api_trip_plan(offline_trip):
+    r = client.post("/api/trip/plan", json={"lat": START[0], "lng": START[1], "dest_lat": END[0], "dest_lng": END[1],
+                                            "soc": 35, "vehicle_id": "nexon-ev", "live": False})
+    assert r.status_code == 200 and r.json()["stops"]
+    assert client.post("/api/trip/plan", json={"soc": 50}).status_code == 422        # no origin / destination
+
+
+def test_api_geocode_unavailable_is_503(monkeypatch):
+    def down(*a, **k):
+        raise net.UpstreamError("geocoder", "HTTP 503")
+    monkeypatch.setattr(geocode, "geocode", down)
+    assert client.get("/api/geocode?q=Agra").status_code == 503
+
+
+def test_api_status():
+    st = data.stations()[10]
+    j = client.post("/api/stations/status", json={"stations": [st], "hour": 9, "day": 1}).json()
+    assert j["status"][st["id"]]["verified"] is False and "no open source verifies" in j["disclaimer"]
