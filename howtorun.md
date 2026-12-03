@@ -5,7 +5,7 @@ your real location with free public services (OpenStreetMap stations, OSRM road 
 
 ## 1. Requirements
 
-- **Python 3.10+** (3.11 recommended): check with `python3 --version`
+- **Python 3.9+** (3.11 recommended): check with `python3 --version` (the macOS default 3.9 works)
 - **Git**
 - A modern browser (Chrome, Edge, Safari, Firefox)
 
@@ -38,7 +38,25 @@ Open **http://127.0.0.1:8000**. The 4-step onboarding appears on the first visit
 
 API docs (Swagger): http://127.0.0.1:8000/docs
 
-## 5. Try these
+## 5. Try the trip assistant (v3)
+
+Open the app in **Chrome, Edge or Safari** (voice input needs one of these; on a phone use the HTTPS Vercel URL,
+browsers only allow the microphone and GPS on HTTPS or localhost).
+
+| Say (🎤) or type | What happens |
+|---|---|
+| "I'm going to Gurgaon sector 65 at Suncity. I have 25% battery." | Battery set to 25% (estimate), destination geocoded, route + chargers along it, stops, spoken summary. Allow location, or tap the map first to set your start. |
+| "From MG Road Bengaluru to Mysore Palace, I have 30% battery" | Start given by name (handy on a laptop without GPS). |
+| press **🎬 Simulate** (choose 30×–120×) | A virtual car drives the route: estimated battery drops with speed, charge stops are simulated, the plan updates and is announced. |
+| "the charger is not working" | That stop is avoided and a new one is planned. |
+| "battery is 40 percent" | Corrects the estimate (use your dashboard reading) and re-plans. |
+| "prefer cheapest", "keep 15% reserve", "charge up to 90", "switch to Nexon", "AC off", "drive at 100 km/h" | Settings change and the trip re-plans. |
+| "how much battery do I have?", "when will I reach?", "next stop?", "repeat", "mute" | Spoken answers (tick **🔊 Speak results**). |
+
+Status re-checks run every few minutes and when you're within 5 km of a stop. Battery and charger status are
+**estimates / reports**, never verified vehicle or operator data.
+
+## 6. More scenarios (demo ride and nearby)
 
 | Scenario | How | What you should see |
 |---|---|---|
@@ -49,7 +67,7 @@ API docs (Swagger): http://127.0.0.1:8000/docs
 | **Any spot** | Pause, click anywhere on the map | Best stop from that point. |
 | **Live GPS (real data)** | Tab **📍 Live GPS** → set battery → **Start live tracking** (allow location) | "Loading real charging stations near you…" (first time in an area 10–30 s, then instant). Real stations appear on the map; the best one shows road km/minutes, reasons, and **🧭 Navigate** opens Google Maps directions from where you are. Phones need HTTPS: use the Vercel URL. |
 
-## 6. Real data: what it uses and options
+## 7. Real data: what it uses and options
 
 | What | Source | Key needed? |
 |---|---|---|
@@ -57,7 +75,10 @@ API docs (Swagger): http://127.0.0.1:8000/docs
 | Charging stations | OpenStreetMap via Overpass (`amenity=charging_station`) | no |
 | More stations (merged) | Open Charge Map | `OCM_API_KEY` (free: https://openchargemap.org/site/develop/api) |
 | Road distance and time | OSRM `table` API (public demo server by default) | no |
-| Turn-by-turn directions | Google Maps (opened by 🧭 Navigate) | no |
+| Turn-by-turn directions | Google Maps (opened by 🧭 Navigate / 🗺️ Maps, with stops as waypoints) | no |
+| Place search (destination) | Nominatim (OpenStreetMap), Photon as fallback | no |
+| Trip route + speeds, detours | OSRM `route` + `table` APIs | no |
+| Voice in / voice out | Web Speech API / speechSynthesis in the browser | no |
 
 Optional environment variables (Vercel → Settings → Environment Variables → Redeploy; locally `export …`):
 
@@ -67,6 +88,11 @@ Optional environment variables (Vercel → Settings → Environment Variables �
 | `OSRM_URL` | `https://router.project-osrm.org` | your own OSRM server for production traffic |
 | `OVERPASS_URLS` | 3 public mirrors | comma-separated Overpass endpoints (raced in parallel) |
 | `OVERPASS_TIMEOUT_S` / `OSRM_TIMEOUT_S` | 25 / 4 | how long to wait before falling back |
+| `NOMINATIM_URL` / `PHOTON_URL` | public servers | your own geocoder instances |
+
+**Reliability tip:** public Overpass servers are often overloaded (HTTP 429/504). The app copes (cache, partial
+results, the browser fetching missing areas itself, labelled synthetic fallback), but a free `OCM_API_KEY` gives a
+second, faster station source along routes and is the single best upgrade.
 
 Real-data gaps and how the app fills them: plug type and power are inferred from the operator for the
 main car networks (shown as "≈ likely"); missing prices are estimated from typical tariffs (shown as
@@ -74,13 +100,13 @@ main car networks (shown as "≈ likely"); missing prices are estimated from typ
 openly, so the queue is the ML estimate. 2-wheeler and battery-swap stations are filtered out. Adding an
 `OCM_API_KEY` merges Open Charge Map, which often has more plug details.
 
-## 7. Tests
+## 8. Tests
 
 ```bash
-pytest -q          # 102 tests, ~5 s, no network (external services are mocked)
+pytest -q          # 163 tests, ~3 s, no network (external services are mocked)
 ```
 
-## 8. Branches and deploying (Git → Vercel)
+## 9. Branches and deploying (Git → Vercel)
 
 ```
 feature/*  ──PR──▶  develop (staging)  ──PR──▶  main (production)
@@ -96,7 +122,7 @@ Vercel setup (once): Add New → Project → import `Charge-Wise`, framework pre
 Production branch = `main` (Settings → Git). `vercel.json`, `requirements.txt` and `app.py` (exports `app`)
 are all it needs. Check `https://<deployment>/api/health` returns `"status": "ok"`.
 
-## 9. Retrain the queue model (optional)
+## 10. Retrain the queue model (optional)
 
 ```bash
 pip install -r requirements-ml.txt
@@ -111,6 +137,11 @@ python ml/train.py        # rewrites data/model.json and data/metrics.json (seed
 | Port already in use | `uvicorn app:app --port 8001` |
 | Map is grey | The map tiles come from openstreetmap.org: check your internet connection. The API still works. |
 | "Location permission was denied" | Allow location for the site in browser settings (on phones use the HTTPS Vercel URL), or just **tap the map** to set where you are: the same real-data flow runs from that spot. |
+| 🎤 is grey | The browser has no speech recognition (e.g. Firefox): type instead, or use Chrome/Edge/Safari. |
+| "Microphone blocked" | Allow the microphone for the site (needs HTTPS or localhost). |
+| No voice heard | Tick **🔊 Speak results**; check the device volume; some browsers need one tap on the page first. |
+| "Couldn't find …" destination | Add the city ("Sector 65, Gurugram"), or pick one of the suggestions. |
+| Plan says station data is incomplete | Overpass is busy: the browser retries the missing areas; add a free `OCM_API_KEY` for a second source. |
 | "API error" pill in the header | The server isn't running or crashed: check the terminal running uvicorn. |
 | "Real station data is unavailable" | Public OpenStreetMap servers are busy: wait a minute, or untick "Use real stations" to use the synthetic network. |
-| `CERTIFICATE_VERIFY_FAILED` locally | Behind a corporate proxy: `pip install -r requirements.txt` (includes `truststore`, which uses your OS certificates). |
+| `CERTIFICATE_VERIFY_FAILED` locally | Behind a corporate proxy: use Python 3.10+ and `pip install -r requirements.txt` (installs `truststore`, which uses your OS certificates). |
