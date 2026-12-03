@@ -296,11 +296,15 @@ def test_destination_by_name_and_candidates(offline_trip, monkeypatch):
 def test_status_never_claims_verified(monkeypatch):
     syn = [StationIn(**s) for s in data.stations()[:3]]
     osm = StationIn(id="osm-n123", name="Gone", lat=12.9, lng=77.6, source="openstreetmap")
-    monkeypatch.setattr(providers, "overpass_elements", lambda q: [])          # no longer in OpenStreetMap
+    kept = StationIn(id="osm-n124", name="Still there", lat=12.9, lng=77.6, source="openstreetmap")
+    still = {"type": "node", "id": 124, "lat": 12.9, "lon": 77.6,
+             "tags": {"amenity": "charging_station", "socket:type2_combo": "1"}}
+    monkeypatch.setattr(providers, "overpass_elements", lambda q: [still])     # n123 is no longer in OpenStreetMap
     status._cache.clear()
-    r = status.check(syn + [osm], 2, 10, 0)
+    r = status.check(syn + [osm, kept], 2, 10, 0)
     assert all(v["verified"] is False for v in r.values())
     assert r["osm-n123"]["ok"] is False and r["osm-n123"]["status"] == "offline"
+    assert r["osm-n124"]["ok"] is True
     assert r[syn[0].id]["source"].startswith("simulated")
 
 
@@ -381,3 +385,72 @@ def test_slow_corridor_areas_are_cut_off_and_reported(monkeypatch):
     found, used, errors = providers.corridor_stations(line, 5)
     assert _t.perf_counter() - t0 < 1.5                     # did not wait for the slow areas
     assert len(found) == 1 and "partial" in used[0] and any("too slow" in e for e in errors)
+
+
+def test_empty_status_answer_is_unknown_not_offline(monkeypatch):
+    monkeypatch.setattr(providers, "overpass_elements", lambda q: [])          # overloaded server, nothing back
+    status._cache.clear()
+    r = status.check([StationIn(id="osm-n7", name="X", lat=1, lng=1, source="openstreetmap")], 2, 10, 0)
+    assert r["osm-n7"]["status"] == "unknown" and r["osm-n7"]["ok"] is True
+
+
+def test_overpass_error_remark_is_a_failure_not_empty_data(monkeypatch):
+    monkeypatch.setattr(providers, "OVERPASS_URLS", ["https://a.test", "https://b.test"])
+    monkeypatch.setattr(providers, "_http_json", lambda url, body=None, timeout=6.0: {
+        "elements": [], "remark": "runtime error: Query timed out in \"query\" at line 1 after 26 seconds."})
+    with pytest.raises(providers.OverpassError):
+        providers.overpass_elements("[out:json];node(1);out;")
+
+
+# ── optional AI fallback (Gemini free tier / OpenAI-compatible) ───────────────
+from chargewise import llm  # noqa: E402
+
+
+def test_ai_fallback_is_off_without_a_key(monkeypatch):
+    for k in ("GEMINI_API_KEY", "LLM_BASE_URL", "LLM_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+    assert llm.enabled() is None and llm.parse("anything") is None
+    j = client.post("/api/intent", json={"text": "hello"}).json()
+    assert j["intents"] == ["unknown"] and j["understood_by"] == "rules"
+
+
+def test_ai_fallback_only_for_what_rules_miss_and_is_validated(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    asked = []
+
+    def fake(text):
+        asked.append(text)
+        return ('{"intents": ["plan_trip", "set_battery", "launch_rocket"], "slots": {"destination": "Jaipur", '
+                '"battery_pct": 140, "reserve_pct": 15, "preset": "cheapest", "vehicle_id": "spaceship"}}')
+    monkeypatch.setattr(llm, "_ask", fake)
+    # the rules understand this one: the AI is not called
+    assert client.post("/api/intent", json={"text": "Take me to Agra with 40% battery"}).json()["understood_by"] == "rules"
+    assert not asked
+    # the rules only guess here: the AI answer is used, with invalid parts dropped
+    j = client.post("/api/intent", json={"text": "need some juice before Jaipur, keep fifteen in hand, cheap ones"}).json()
+    assert asked and j["understood_by"] == "rules+ai"
+    assert j["slots"] == {"destination": "Jaipur", "reserve_pct": 15, "preset": "cheapest"}   # battery 140 & spaceship dropped
+    assert "plan_trip" in j["intents"] and "launch_rocket" not in j["intents"] and "set_battery" not in j["intents"]
+
+
+def test_ai_failure_falls_back_to_rules(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    def boom(text):
+        raise net.UpstreamError("generativelanguage.googleapis.com", "HTTP 429")
+    monkeypatch.setattr(llm, "_ask", boom)
+    j = client.post("/api/intent", json={"text": "need some juice before Jaipur"}).json()
+    assert j["understood_by"] == "rules" and j["intents"] == ["plan_trip"]
+
+
+def test_gemini_request_shape(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    seen = {}
+
+    def fake_get(url, **kw):
+        seen.update(url=url, **kw)
+        return net.Result({"candidates": [{"content": {"parts": [{"text": '{"intents": ["ask_eta"], "slots": {}}'}]}}]})
+    monkeypatch.setattr(llm.net, "get_json", fake_get)
+    assert llm.parse("kab tak pahunchenge?") == {"intents": ["ask_eta"], "slots": {}}
+    assert "generativelanguage.googleapis.com" in seen["url"] and seen["headers"]["x-goog-api-key"] == "k"
+    assert b'"responseMimeType": "application/json"' in seen["body"]

@@ -88,6 +88,7 @@ def parse(text: str) -> Dict:
     t = normalize(raw)
     slots: Dict = {}
     intents: List[str] = []
+    guessed = False
 
     def add(i: str) -> None:
         if i not in intents:
@@ -200,9 +201,10 @@ def parse(text: str) -> Dict:
         add("plan_trip")
     elif not intents and len(t) >= 3 and not re.fullmatch(r"[\d\s.%]+", t) and \
             not re.search(r"\b(hi|hello|hey|thanks|thank you|ok|okay|yes|no)\b$", t):
-        # nothing recognised: treat it like a maps search box
+        # nothing recognised: treat it like a maps search box (a guess: low confidence)
         slots["destination"] = _clean_place(raw)
         add("plan_trip")
+        guessed = True
 
     return {"text": raw, "normalized": t, "intents": intents or ["unknown"], "slots": slots,
-            "confidence": 0.9 if intents and "unknown" not in intents else 0.3}
+            "confidence": 0.4 if guessed else 0.9 if intents and "unknown" not in intents else 0.3}

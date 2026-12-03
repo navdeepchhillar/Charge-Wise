@@ -1,0 +1,111 @@
+"""Optional AI fallback for the voice assistant: only for sentences the rule-based parser doesn't understand.
+
+Off unless a key is configured, so the app stays free and works offline by default.
+
+  GEMINI_API_KEY                 Google Gemini (free tier from https://aistudio.google.com/apikey)
+                                 GEMINI_MODEL, default "gemini-2.5-flash"
+  LLM_BASE_URL + LLM_API_KEY     any OpenAI-compatible chat API (OpenAI, Groq free tier, OpenRouter, a local
+  (+ LLM_MODEL)                  Ollama...), e.g. LLM_BASE_URL=https://api.groq.com/openai/v1
+
+The model only fills the same slots the rule parser produces (JSON), and every value is validated and
+range-checked here: the AI can never invent an action the app doesn't have, and it is never asked for facts
+(battery, chargers), only to understand what the driver said.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+from typing import Dict, Optional
+
+from . import data, net
+
+INTENTS = {"plan_trip", "set_battery", "set_reserve", "set_target", "set_preset", "set_vehicle", "set_ac",
+           "set_speed", "set_voice", "find_nearby", "start_ride", "stop_ride", "simulate_ride", "report_issue",
+           "ask_battery", "ask_range", "ask_eta", "ask_next_stop", "repeat", "help"}
+PROMPT = """You turn what an electric-car driver said into JSON for a trip-planning app. Reply with JSON only:
+{"intents": [...], "slots": {...}}
+intents: any of %s (empty list if none applies).
+slots (only those the driver actually said):
+  destination (place text as said, keep area/city words), origin (start place text if they said "from X"),
+  battery_pct (0-100, the car's current battery), reserve_pct (5-30, minimum to keep),
+  target_pct (50-100, charge up to), preset ("balanced"|"fastest"|"cheapest"|"reliable"),
+  vehicle_id (one of %s), ac (true/false), highway_kmh (40-160), voice (true/false for spoken replies).
+The driver may mix English and Hindi. Never guess numbers that weren't said.
+Driver said: %s"""
+
+
+def enabled() -> Optional[str]:
+    if os.environ.get("GEMINI_API_KEY"):
+        return "gemini"
+    if os.environ.get("LLM_BASE_URL") and os.environ.get("LLM_API_KEY"):
+        return "openai-compatible"
+    return None
+
+
+def _ask(text: str) -> str:
+    prompt = PROMPT % (", ".join(sorted(INTENTS)), ", ".join(data.VEHICLES), json.dumps(text))
+    kind = enabled()
+    if kind == "gemini":
+        model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+        body = {"contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
+        r = net.get_json(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                         body=json.dumps(body).encode(), ttl=3600, timeout=8, retries=1,
+                         headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+        return r.data["candidates"][0]["content"]["parts"][0]["text"]
+    base = os.environ["LLM_BASE_URL"].rstrip("/")
+    body = {"model": os.environ.get("LLM_MODEL", "gpt-4o-mini"), "temperature": 0,
+            "response_format": {"type": "json_object"}, "messages": [{"role": "user", "content": prompt}]}
+    r = net.get_json(f"{base}/chat/completions", body=json.dumps(body).encode(), ttl=3600, timeout=8, retries=1,
+                     headers={"Content-Type": "application/json", "Authorization": f"Bearer {os.environ['LLM_API_KEY']}"})
+    return r.data["choices"][0]["message"]["content"]
+
+
+def _num(v, lo: float, hi: float) -> Optional[float]:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return x if lo <= x <= hi else None
+
+
+def validate(raw: Dict) -> Dict:
+    """Keep only known intents and in-range slot values."""
+    intents = [i for i in (raw.get("intents") or []) if i in INTENTS]
+    s, out = raw.get("slots") or {}, {}
+    for k in ("destination", "origin"):
+        if isinstance(s.get(k), str) and 2 <= len(s[k].strip()) <= 200:
+            out[k] = s[k].strip()
+    for k, lo, hi in (("battery_pct", 0, 100), ("reserve_pct", 5, 30), ("target_pct", 50, 100), ("highway_kmh", 40, 160)):
+        x = _num(s.get(k), lo, hi)
+        if x is not None:
+            out[k] = x
+    if s.get("preset") in ("balanced", "fastest", "cheapest", "reliable"):
+        out["preset"] = s["preset"]
+    if s.get("vehicle_id") in data.VEHICLES:
+        out["vehicle_id"] = s["vehicle_id"]
+    for k in ("ac", "voice"):
+        if isinstance(s.get(k), bool):
+            out[k] = s[k]
+    needs = {"set_battery": "battery_pct", "set_reserve": "reserve_pct", "set_target": "target_pct", "set_preset": "preset",
+             "set_vehicle": "vehicle_id", "set_ac": "ac", "set_speed": "highway_kmh", "set_voice": "voice"}
+    intents = [i for i in intents if i not in needs or needs[i] in out]     # no "set" without a valid value
+    if "destination" in out and "plan_trip" not in intents:
+        intents.append("plan_trip")
+    if "destination" not in out:
+        intents = [i for i in intents if i != "plan_trip"]
+    return {"intents": intents, "slots": out}
+
+
+def parse(text: str) -> Optional[Dict]:
+    """AI understanding of `text`, or None if disabled / failed / nothing usable."""
+    if not enabled():
+        return None
+    try:
+        reply = _ask(text)
+        m = re.search(r"\{.*\}", reply, re.S)
+        got = validate(json.loads(m.group(0) if m else reply))
+    except (net.UpstreamError, KeyError, IndexError, TypeError, ValueError, AttributeError):
+        return None
+    return got if got["intents"] or got["slots"] else None

@@ -186,7 +186,12 @@ def overpass_elements(query: str) -> List[Dict]:
             for f in done:
                 url = pending.pop(f)
                 try:
-                    return f.result().get("elements", [])
+                    j = f.result()
+                    remark = str(j.get("remark") or "")
+                    # an overloaded server can answer 200 with no elements and an error remark: not a real "nothing"
+                    if re.search(r"error|timed? ?out|runtime|out of memory", remark, re.I):
+                        raise OverpassError(remark[:120])
+                    return j.get("elements", [])
                 except Exception as e:  # noqa: BLE001 - wait for another mirror
                     errors.append(f"{urllib.parse.urlparse(url).netloc}: {_describe(e)}")
         raise OverpassError("; ".join(errors) or "timed out")
