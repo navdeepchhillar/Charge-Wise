@@ -1077,7 +1077,7 @@ async function planTrip(opts = {}) {
     extra.stations_label = TRIP.fbLabel || (TRIP.plan ? TRIP.plan.corridor.source : "provided");
   } else if (TRIP.dest) { extra.dest_lat = TRIP.dest.lat; extra.dest_lng = TRIP.dest.lng; extra.destination_name = TRIP.dest.name; }
   else extra.destination_query = destTxt;
-  if (!replan) { $("alert").className = "alert plan"; $("alert").textContent = "Planning: finding the route and chargers along it… (first time on a route can take 10–30 s)"; }
+  if (!replan) { $("alert").className = "alert plan"; $("alert").textContent = "Planning: finding the route and chargers along it… (first time on a route can take up to ~30 s)"; }
   const prevNext = TRIP.nextId, prevPlan = TRIP.plan;
   try {
     const p = await api("/api/trip/plan", tripBody(extra));
@@ -1136,7 +1136,7 @@ async function browserCorridor(fb) {
     } catch (_) { /* keep going with the other areas */ }
   }
   if (!results.length) { toast("Couldn't load more stations right now: the plan uses what was found."); return; }
-  if (TRIP.plan && TRIP.plan.corridor.source === "synthetic") {       // real data arrived: drop the demo network
+  if (TRIP.plan && ["synthetic", "none"].includes(TRIP.plan.corridor.source)) {       // real data arrived: drop the demo network
     for (const [k, v] of TRIP.stations) if (v.source === "synthetic" || v.source === "original fixture") TRIP.stations.delete(k);
     TRIP.fbLabel = "OpenStreetMap (loaded by your device)";
   } else TRIP.fbLabel = (TRIP.plan ? TRIP.plan.corridor.source.replace(/ \(partial.*\)/, "") : "OpenStreetMap") + " + device";
