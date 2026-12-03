@@ -25,6 +25,7 @@ Endpoints
 from __future__ import annotations
 
 import json
+import re
 import time
 from pathlib import Path
 
@@ -32,7 +33,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 
-from chargewise import data, energy, geocode, intent, net, status
+from chargewise import data, energy, geocode, intent, llm, net, status
 from typing import Dict, List, Optional
 
 from pydantic import BaseModel, Field
@@ -63,7 +64,7 @@ def health():
     return {"status": "ok", "model_version": model_version(), "stations": len(data.stations()),
             "routes": len(data.ROUTES), "vehicles": len(data.VEHICLES), "uptime_s": round(time.time() - STARTED, 1),
             "data": "synthetic", "real_stations": ocm_enabled(), "version": app.version,
-            "upstreams": net.status(), "disclaimers": DISCLAIMERS}
+            "upstreams": net.status(), "disclaimers": DISCLAIMERS, "ai_fallback": llm.enabled()}
 
 
 @app.get("/api/vehicles")
@@ -147,8 +148,32 @@ class IntentIn(BaseModel):
 
 @app.post("/api/intent")
 def parse_intent(body: IntentIn):
-    """Rule-based (free, offline) understanding of what the driver said."""
-    return intent.parse(body.text)
+    """Rule-based (free, offline) understanding of what the driver said; an optional AI model (Gemini free tier
+    or any OpenAI-compatible API, see chargewise/llm.py) only for sentences the rules don't understand."""
+    r = intent.parse(body.text)
+    r["understood_by"] = "rules"
+    if llm.enabled() and _needs_ai(r):
+        ai = llm.parse(body.text)
+        if ai:
+            guessed = r["confidence"] < 0.5
+            rule_slots = {} if guessed else r["slots"]
+            rule_intents = [] if guessed or r["intents"] == ["unknown"] else r["intents"]
+            # the AI fills gaps; anything the rules parsed exactly wins
+            slots = {**ai["slots"], **rule_slots}
+            intents = list(dict.fromkeys(rule_intents + ai["intents"])) or ["unknown"]
+            r.update(intents=intents, slots=slots, confidence=0.75, understood_by="ai" if not rule_intents else "rules+ai")
+    return r
+
+
+_PLACE_HINT = re.compile(r"\b(to|towards|before|till|until|reach|reaching|for|near|jana|jaana|pahunch\w*)\b", re.I)
+
+
+def _needs_ai(r: Dict) -> bool:
+    """Only ask the AI when the rules didn't understand, only guessed, or likely missed a place name."""
+    if r["intents"] == ["unknown"] or r["confidence"] < 0.5:
+        return True
+    words = len(r["normalized"].split())
+    return "destination" not in r["slots"] and words >= 6 and bool(_PLACE_HINT.search(r["normalized"]))
 
 
 @app.get("/api/geocode")

@@ -89,6 +89,9 @@ Optional environment variables (Vercel → Settings → Environment Variables �
 | `OVERPASS_URLS` | 3 public mirrors | comma-separated Overpass endpoints (raced in parallel) |
 | `OVERPASS_TIMEOUT_S` / `OSRM_TIMEOUT_S` | 25 / 4 | how long to wait before falling back |
 | `NOMINATIM_URL` / `PHOTON_URL` | public servers | your own geocoder instances |
+| `GEMINI_API_KEY` (+ `GEMINI_MODEL`) | off | optional AI fallback for sentences the voice rules don't understand; **free** key at https://aistudio.google.com/apikey (default model `gemini-2.5-flash`) |
+| `LLM_BASE_URL` + `LLM_API_KEY` (+ `LLM_MODEL`) | off | the same with any OpenAI-compatible API: OpenAI (paid), Groq (free tier, `https://api.groq.com/openai/v1`), OpenRouter, local Ollama |
+| `CORRIDOR_DEADLINE_S` | 15 | max seconds the server spends loading trip stations (the browser fetches the rest) |
 
 **Reliability tip:** public Overpass servers are often overloaded (HTTP 429/504). The app copes (cache, partial
 results, the browser fetching missing areas itself, labelled synthetic fallback), but a free `OCM_API_KEY` gives a
