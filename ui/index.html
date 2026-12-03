@@ -975,7 +975,7 @@ async function liveRecommend(force) {
 const TRIP = { origin: null, originLabel: null, dest: null, plan: null, route: null, stations: new Map(), avoid: new Set(),
   soc: 60, active: false, sim: false, simTimer: null, simSpeed: 30, simKm: 0, watch: null, last: null, lastT: 0,
   km: 0, kmh: null, progress: 0, offCount: 0, lastReplan: 0, lastStatus: 0, approachChecked: new Set(), arrived: new Set(),
-  inflight: false, fbTried: false, lowWarned: false, nextId: null, statusById: {}, idx: 0, planTimer: null };
+  inflight: false, fbTried: false, lowWarned: false, nextId: null, statusById: {}, idx: 0, planTimer: null, gen: 0 };
 const tripLine = L.polyline([], { color: "#2563eb", weight: 6, opacity: .75, lineCap: "round" });
 const tripDone = L.polyline([], { color: "#94a3b8", weight: 6, opacity: .9, lineCap: "round" });
 let destMarker = null, originMarker = null;
@@ -1079,8 +1079,10 @@ async function planTrip(opts = {}) {
   else extra.destination_query = destTxt;
   if (!replan) { $("alert").className = "alert plan"; $("alert").textContent = "Planning: finding the route and chargers along it… (first time on a route can take up to ~30 s)"; }
   const prevNext = TRIP.nextId, prevPlan = TRIP.plan;
+  const gen = ++TRIP.gen;                       // newer requests win: a late, stale answer is ignored
   try {
     const p = await api("/api/trip/plan", tripBody(extra));
+    if (gen !== TRIP.gen) return;
     setApi(true);
     if (!replan) { TRIP.stations = new Map(); TRIP.fbTried = false; TRIP.fbLabel = null; TRIP.approachChecked.clear(); TRIP.arrived.clear(); }
     for (const st of p.corridor.stations) TRIP.stations.set(st.id, st);
@@ -1325,7 +1327,7 @@ function onTripFix(pt, speedMs, t, speedup = 1) {
   if (TRIP.soc <= +$("reserve").value + 5 && !TRIP.lowWarned) {
     TRIP.lowWarned = true;
     say(`Battery is low, about ${Math.round(TRIP.soc)} percent, estimated. ${s1 ? `Your charging stop ${s1.station.name} is ${Math.max(0, Math.round(s1.along_km - pr.km))} kilometres ahead.` : "Looking for the nearest charger."}`, { force: true });
-    TRIP.lastReplan = now; planTrip({ replan: true, reason: "battery is low" }); return;
+    if (!s1) { TRIP.lastReplan = now; planTrip({ replan: true, reason: "battery is low" }); return; }   // a stop is already planned: just warn
   }
   if (now - TRIP.lastReplan > 60000 / fast) { TRIP.lastReplan = now; planTrip({ replan: true, reason: "" }); }
   if (now - TRIP.lastStatus > 180000 / fast) { TRIP.lastStatus = now; checkStatus(false); }
@@ -1360,8 +1362,10 @@ async function checkStatus(approaching) {
   if (!list.length) return;
   try {
     const t = nowParts();
+    const gen = TRIP.gen;
     const r = await api("/api/stations/status", { stations: list, ...t });
     Object.assign(TRIP.statusById, r.status);
+    if (gen !== TRIP.gen || TRIP.avoid.has(p.stops[0].station.id)) { if (TRIP.plan) renderPlan(TRIP.plan); return; }
     if (TRIP.plan !== p || TRIP.arrived.has(p.stops[0].station.id)) { if (TRIP.plan) renderPlan(TRIP.plan); return; }   // plan moved on meanwhile
     const s1 = p.stops[0].station, st = r.status[s1.id];
     if (st && !st.ok) {

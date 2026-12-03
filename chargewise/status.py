@@ -42,6 +42,10 @@ def _osm(ids: List[str]) -> Dict[str, Dict]:
         return {}
     els = providers.overpass_elements(f"[out:json][timeout:20];({parts});out center tags;")
     seen = {f"osm-{e.get('type', 'n')[0]}{e.get('id')}": e for e in els}
+    if not seen:
+        # nothing at all came back: far more likely a failed/overloaded query than every station deleted
+        return {sid: {"status": "unknown", "ok": True,
+                      "note": "OpenStreetMap returned nothing for this check; last known data kept."} for sid in ids}
     out = {}
     for sid in ids:
         e = seen.get(sid)
