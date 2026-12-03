@@ -34,6 +34,9 @@ OVERPASS_URLS = [u for u in os.environ.get(
                      "https://overpass.private.coffee/api/interpreter").split(",") if u]
 OVERPASS_TIMEOUT_S = float(os.environ.get("OVERPASS_TIMEOUT_S", "25"))
 OCM_URL = "https://api.openchargemap.io/v3/poi/"
+# total time a trip plan may spend loading corridor stations on the server (Vercel functions stop at 60 s);
+# areas not loaded in time are reported, and the browser fetches them itself
+CORRIDOR_DEADLINE_S = float(os.environ.get("CORRIDOR_DEADLINE_S", "15"))
 
 _cache: Dict[Tuple, Tuple[float, object]] = {}
 _lock = threading.Lock()
@@ -378,14 +381,23 @@ def corridor_stations(path: List[Tuple[float, float]], radius_km: float) -> Tupl
     boxes = corridor_boxes(path, radius_km, piece_km=30.0)
     osm: List[Dict] = []
     failed = 0
-    with ThreadPoolExecutor(max_workers=2) as pool:      # public servers allow ~2 parallel slots per IP
+    pool = ThreadPoolExecutor(max_workers=2)       # public servers allow ~2 parallel slots per IP
+    try:
         futures = [pool.submit(_box_stations, bx) for bx in boxes]
+        done, pending = wait(futures, timeout=CORRIDOR_DEADLINE_S)
         for f in futures:
+            if f in pending:
+                failed += 1
+                continue
             try:
                 osm += f.result()
             except Exception as e:  # noqa: BLE001 - keep what the other boxes found
                 failed += 1
                 errors.append(f"OpenStreetMap: {e}")
+        if pending:
+            errors.append(f"OpenStreetMap: {len(pending)} area(s) too slow (>{CORRIDOR_DEADLINE_S:.0f} s)")
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)   # don't hold the response for slow boxes
     if failed < len(boxes):
         line = sample_path(path, 1.0)
         seen, uniq = set(), []
