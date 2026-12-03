@@ -36,6 +36,7 @@ from .routing import CITY_TRAFFIC, detour_table, drive_route
 MAX_STOPS = 8
 OFF_ROUTE_KM = 0.6        # further than this from the planned route ⇒ re-route from here
 DETOUR_LOOKUPS = 24       # stations whose detour is measured on real roads (OSRM table)
+TIGHT_PCT = 5             # arriving within this many % of the reserve is "tight", even with no stop needed
 DISCLAIMERS = [
     "Battery levels are estimates from distance, speed and the car model, not read from your car. "
     "Correct them with your dashboard reading (say \"battery is 40 percent\").",
@@ -366,6 +367,16 @@ def plan(req: TripRequest) -> Dict:
     elif status == "infeasible":
         alert = {"level": "stranded", "message": warnings[-1] if warnings else "This trip isn't feasible on the current charge."}
         speech = f"Careful. {alert['message']}"
+    elif not stops and final_pct - req.reserve_pct < TIGHT_PCT:
+        alert = {"level": "plan", "message": f"Tight: you'd reach {dest_name} with only about {final_pct:.0f}% "
+                                             f"(estimated, reserve {req.reserve_pct:.0f}%). A short top-up on the way "
+                                             "is safer; driving slower or A/C off also helps."}
+        speech = (f"Route to {dest_name} is {remaining_km:.0f} kilometres, about {_dur(remaining_min)}. You can make it "
+                  f"without charging, but it's tight: about {final_pct:.0f} percent on arrival, estimated. "
+                  "A short top-up on the way would be safer.")
+        nearest = next((r for r in first_ranked if r["eligibility"] == "eligible"), None)
+        if nearest:
+            alert["message"] += f" Good option: {nearest['name']} ({nearest['road_km']:.0f} km)."
     elif not stops:
         alert = {"level": "ok", "message": f"No charging needed: you should reach {dest_name} with about "
                                            f"{final_pct:.0f}% (estimated)."}

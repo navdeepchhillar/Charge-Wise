@@ -355,3 +355,29 @@ def test_api_status():
     st = data.stations()[10]
     j = client.post("/api/stations/status", json={"stations": [st], "hour": 9, "day": 1}).json()
     assert j["status"][st["id"]]["verified"] is False and "no open source verifies" in j["disclaimer"]
+
+
+def test_tight_arrival_without_a_stop_is_flagged(offline_trip):
+    need = trip.plan(_req(soc=95))["energy"]["kwh_needed"] / data.VEHICLES["nexon-ev"]["battery_kwh"] * 100
+    p = trip.plan(_req(soc=round(need + 12, 1)))          # arrives ~12%: above the 10% reserve but tight
+    assert not p["stops"] and p["alert"]["level"] == "plan" and "Tight" in p["alert"]["message"]
+    assert "tight" in p["speech"]
+
+
+def test_slow_corridor_areas_are_cut_off_and_reported(monkeypatch):
+    import time as _t
+    line = data.route("mysuru-highway")["line"].points
+    boxes = providers.corridor_boxes(line, 5, 30.0)
+
+    def box(bx):
+        if bx == boxes[0]:
+            return [providers.map_osm({"type": "node", "id": 1, "lat": line[0][0], "lon": line[0][1],
+                                       "tags": {"amenity": "charging_station", "socket:type2_combo": "1"}})]
+        _t.sleep(2)
+        return []
+    monkeypatch.setattr(providers, "_box_stations", box)
+    monkeypatch.setattr(providers, "CORRIDOR_DEADLINE_S", 0.5)
+    t0 = _t.perf_counter()
+    found, used, errors = providers.corridor_stations(line, 5)
+    assert _t.perf_counter() - t0 < 1.5                     # did not wait for the slow areas
+    assert len(found) == 1 and "partial" in used[0] and any("too slow" in e for e in errors)
