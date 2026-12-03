@@ -5,7 +5,7 @@ your real location with free public services (OpenStreetMap stations, OSRM road 
 
 ## 1. Requirements
 
-- **Python 3.10+** (3.11 recommended): check with `python3 --version`
+- **Python 3.9+** (3.11 recommended): check with `python3 --version` (the macOS default 3.9 works)
 - **Git**
 - A modern browser (Chrome, Edge, Safari, Firefox)
 
@@ -144,4 +144,4 @@ python ml/train.py        # rewrites data/model.json and data/metrics.json (seed
 | Plan says station data is incomplete | Overpass is busy: the browser retries the missing areas; add a free `OCM_API_KEY` for a second source. |
 | "API error" pill in the header | The server isn't running or crashed: check the terminal running uvicorn. |
 | "Real station data is unavailable" | Public OpenStreetMap servers are busy: wait a minute, or untick "Use real stations" to use the synthetic network. |
-| `CERTIFICATE_VERIFY_FAILED` locally | Behind a corporate proxy: `pip install -r requirements.txt` (includes `truststore`, which uses your OS certificates). |
+| `CERTIFICATE_VERIFY_FAILED` locally | Behind a corporate proxy: use Python 3.10+ and `pip install -r requirements.txt` (installs `truststore`, which uses your OS certificates). |

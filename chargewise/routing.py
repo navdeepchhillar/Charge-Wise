@@ -40,8 +40,13 @@ def road_table(origin: Tuple[float, float], stations: Sequence[Dict]) -> Tuple[D
         if hit and now - hit[0] < CACHE_TTL_S:
             return hit[1], None
     coords = ";".join(f"{lng:.6f},{lat:.6f}" for lat, lng in [origin] + [(s["lat"], s["lng"]) for s in stations])
+    url = f"{OSRM_URL}/table/v1/driving/{coords}?sources=0&annotations=distance,duration"
     try:
-        j = _fetch(f"{OSRM_URL}/table/v1/driving/{coords}?sources=0&annotations=distance,duration")
+        try:
+            j = _fetch(url)
+        except (OSError, ValueError):     # one quick retry: the public server drops the odd request
+            time.sleep(0.3)
+            j = _fetch(url)
         if j.get("code") != "Ok":
             raise ValueError(j.get("code"))
         out: Dict[str, Tuple[float, float]] = {}
