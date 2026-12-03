@@ -1,6 +1,41 @@
 # Chargewise
 
-**The best and most reliable EV charging stop from where you are *right now*, while you drive.**
+**An EV trip assistant: say where you're going, and it plans the charging stops along the real route, watches
+your (estimated) battery while you drive, re-checks the chargers, and tells you out loud when something changes.**
+
+> "I'm going to Gurgaon sector 65 at Suncity. I have 25% battery." → route, chargers along it, detours, stops,
+> arrival battery, spoken summary. Free services only: Web Speech API, OSRM, OpenStreetMap (Nominatim, Photon,
+> Overpass), optional free Open Charge Map key.
+
+## New in v3: trip assistant
+
+| Objective | What it does | How (all free) |
+|---|---|---|
+| 🎤 **Voice assistant** | Speak or type: destination, battery, reserve, charge-to, car, preference, A/C, cruise speed, start/stop, "charger not working", "how much battery?", "mute". English + basic Hinglish. | Browser **Web Speech API** (Chrome/Edge/Safari) → rule-based **intent parser** (`chargewise/intent.py`, offline, deterministic) |
+| 🧭 **Destination routing** | "Take me to …" or type in *To* (with suggestions) → real driving route on the map, Google Maps hand-off with the stops as waypoints. | **Nominatim → Photon** geocoding (`geocode.py`) · **OSRM route** with per-segment speeds (`routing.py`) |
+| 🛣️ **Long trips, managed** | Chargers in a 5 km corridor, real-road detour per station, multi-stop plan (as far as is safe, best scores, charge only what the rest of the trip needs). During the ride: GPS → progress on route → re-plan every minute, on leaving the route, on low battery, on a reported problem. | **Overpass** corridor boxes (+ **OCM** polyline with a key) · **OSRM table** for detours · `trip.py` |
+| 🔊 **Spoken results** (toggle) | Plan summary, new next stop, re-routing, low battery, approaching a stop, station problems. Never repeats itself within 20 s. | Browser **speechSynthesis** (en-IN voice when available) |
+| ⚡ **Speed-aware battery** | Consumption depends on speed (drag ∝ v²), the car (mass, Cd, frontal area), A/C and stop-and-go. GPS speed drives the live estimate; your highway cruise speed drives the plan. 15 Indian/global EVs. | Road-load physics, normalised to each car's real-world figure (`energy.py`) |
+| 🌍 **Real-world data** | Real stations (OSM/OCM), real ₹/kWh where listed (OSM `charge`, OCM `UsageCost`), status re-checks during the ride, ML queue estimate, data-quality grades. | `providers.py`, `status.py`, `enrich.py` |
+| 🛡️ **Reliability** | Cache, stale-on-error, polite pacing (Nominatim 1 req/s), retries with backoff + `Retry-After`, circuit breaker, partial results, browser-side Overpass fallback, synthetic fallback (labelled). | `chargewise/net.py` |
+| ⚠️ **Safety** | Battery is always labelled **estimate**; charger status is **"reported, not verified"**; unknown plugs are "check first"; unknown power is planned at slow AC; plans keep a 10% energy margin + the reserve. | everywhere, in UI, API and speech |
+
+### Pipeline
+
+```
+ 🎤 "I'm going to Gurgaon sector 65 at Suncity. I have 25% battery."
+  │ 1. Speech recognition      Web Speech API (browser) → text
+  │ 2. Intent parser           POST /api/intent → {set_battery: 25, plan_trip: "Gurgaon sector 65 at Suncity"}
+  │ 3. State update            car / battery / reserve / preference in the UI; GPS fix if needed
+  │ 4. Geocoding               Nominatim → Photon, spoken variants, match-scored ("sector 65" must match)
+  │ 5. Route                   OSRM route: geometry + per-segment distance & speed
+  │ 6. Charger discovery       Overpass corridor boxes (+ OCM polyline) → stations ≤ 5 km from the route
+  │ 7. Feasibility & detour    speed-aware energy profile; OSRM table junction ↔ station (both ways)
+  │ 8. Ranking                 existing engine (ML queue, live feed, cost, reliability) + route km + detour
+  │ 9. Stops + results         greedy multi-stop plan → map, stop cards, spoken summary
+  ▼
+ ▶ Ride: GPS (or 🎬 simulated) → estimated battery at measured speed → re-plan / re-check → spoken updates
+```
 
 Chargewise follows a car along a route (simulated, or your real GPS), watches the battery, and every
 second re-ranks every charging station by how quickly, cheaply and safely it gets you charged. It explains
@@ -108,6 +143,11 @@ CCS2 cars can't use.
 | POST | `/api/recommend` | rank stations from any `lat, lng, soc` (+ `route_id`, `progress_km`, `preset`, `source`, `stations`, `road_routing`, …) |
 | POST | `/api/ride/state` | simulated telemetry after `elapsed_s` + the recommendation from there |
 | GET | `/api/model-metrics` | queue model metrics |
+| POST | `/api/intent` | `{text}` → intents + slots (destination, origin, battery_pct, reserve_pct, target_pct, preset, vehicle_id, ac, highway_kmh, voice) |
+| GET | `/api/geocode?q=&lat=&lng=` | place → coordinates (Nominatim, Photon fallback), best match first |
+| POST | `/api/trip/plan` | origin (`lat,lng` or `origin_query`) + destination (`dest_lat,dest_lng` or `destination_query`) + `soc`, car, reserve, target, preset, `ac`, `highway_kmh` → route, stops, arrival, corridor stations, speech, disclaimers. Mid-ride: send back `route` + `stations`, `avoid_ids`, `sticky_next_id` |
+| POST | `/api/stations/status` | re-check up to 30 stations (simulated feed / OpenStreetMap / Open Charge Map); `verified` is always `false` |
+| GET | `/api/energy/{vehicle_id}?speed=` | speed-aware consumption curve (Wh/km) |
 
 Interactive docs at `/docs` (FastAPI Swagger UI).
 
@@ -116,10 +156,16 @@ Interactive docs at `/docs` (FastAPI Swagger UI).
 ```
 app.py                 FastAPI app + Vercel entry point
 chargewise/            engine: geo, data, simulator, ranking, live feed, providers, queue model
+  intent.py            v3: voice/text → intents + slots (rule-based, free, offline)
+  geocode.py           v3: Nominatim → Photon geocoding with spoken-variant rewriting and match scoring
+  trip.py              v3: route → energy profile → corridor chargers → detours → ranking → stops
+  energy.py            v3: speed-aware Wh/km per car (road-load physics, normalised)
+  status.py            v3: station re-checks during a ride (never "verified")
+  net.py               v3: cache, pacing, retries, circuit breaker for free public APIs
 ui/index.html          single-page app (no build step)
 data/                  stations.json (9 fixtures), model.json (queue tree), metrics.json
 ml/train.py            retrains the queue model (needs requirements-ml.txt)
-tests/                 102 pytest tests (external services mocked)
+tests/                 163 pytest tests (external services mocked)
 docs/VALIDATION.md     what is tested and what is not claimed
 ```
 

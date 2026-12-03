@@ -14,6 +14,13 @@ Endpoints
   POST /api/recommend       rank stations from any position + battery level
   POST /api/ride/state      simulated car after N seconds + best station from there
   GET  /api/model-metrics   queue-wait model metrics (ml/train.py output)
+
+  Trip assistant (v3)
+  POST /api/intent          understand a spoken/typed sentence (destination, battery, reserve, car, commands)
+  GET  /api/geocode         place name → coordinates (Nominatim, Photon fallback; free)
+  POST /api/trip/plan       destination route + chargers along it + detours + stops (also re-plans mid-ride)
+  POST /api/stations/status re-check stations during a ride (never claims "verified")
+  GET  /api/energy/{id}     speed-aware consumption curve for a car
 """
 from __future__ import annotations
 
@@ -25,8 +32,8 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 
-from chargewise import data
-from typing import Dict, List
+from chargewise import data, energy, geocode, intent, net, status
+from typing import Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -34,12 +41,15 @@ from chargewise.providers import FETCH_RADIUS_KM, OVERPASS_URLS, map_osm_element
 from chargewise.queue_model import version as model_version
 from chargewise.ranking import RankRequest, rank
 from chargewise.simulator import RideRequest, ride_state
+from chargewise.ranking import StationIn
+from chargewise.trip import DISCLAIMERS, TripRequest, plan
 
 ROOT = Path(__file__).parent
 STARTED = time.time()
 
-app = FastAPI(title="Chargewise", version="2.0.0",
-              description="Best and most reliable EV charging stop for a moving vehicle (synthetic data).")
+app = FastAPI(title="Chargewise", version="3.0.0",
+              description="EV trip assistant: destination routing, charging stops along the route, voice control "
+                          "and live re-planning. Battery levels and charger availability are estimates.")
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 
@@ -52,12 +62,13 @@ def index():
 def health():
     return {"status": "ok", "model_version": model_version(), "stations": len(data.stations()),
             "routes": len(data.ROUTES), "vehicles": len(data.VEHICLES), "uptime_s": round(time.time() - STARTED, 1),
-            "data": "synthetic", "real_stations": ocm_enabled()}
+            "data": "synthetic", "real_stations": ocm_enabled(), "version": app.version,
+            "upstreams": net.status(), "disclaimers": DISCLAIMERS}
 
 
 @app.get("/api/vehicles")
 def vehicles():
-    return [{"id": k, **v} for k, v in data.VEHICLES.items()]
+    return [{"id": k, **v, "consumption": energy.public_curve(k)} for k, v in data.VEHICLES.items()]
 
 
 @app.get("/api/routes")
@@ -127,3 +138,58 @@ def ride(req: RideRequest):
 @app.get("/api/model-metrics")
 def model_metrics():
     return json.loads((ROOT / "data" / "metrics.json").read_text())
+
+
+# ── Trip assistant ──────────────────────────────────────────────────────────
+class IntentIn(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
+@app.post("/api/intent")
+def parse_intent(body: IntentIn):
+    """Rule-based (free, offline) understanding of what the driver said."""
+    return intent.parse(body.text)
+
+
+@app.get("/api/geocode")
+def geocode_place(q: str = Query(min_length=2, max_length=200), lat: Optional[float] = Query(None, ge=-90, le=90),
+                  lng: Optional[float] = Query(None, ge=-180, le=180)):
+    try:
+        return geocode.geocode(q, (lat, lng) if lat is not None and lng is not None else None)
+    except net.UpstreamError as e:
+        raise HTTPException(503, f"Place search is unavailable right now ({e.reason}). Try again in a minute.")
+
+
+@app.post("/api/trip/plan")
+def trip_plan(req: TripRequest):
+    try:
+        return plan(req)
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except net.UpstreamError as e:
+        raise HTTPException(503, f"Place search is unavailable right now ({e.reason}). Try again in a minute.")
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+class StatusIn(BaseModel):
+    stations: List[StationIn] = Field(min_length=1, max_length=30)
+    hour: int = Field(12, ge=0, le=23)
+    minute: int = Field(0, ge=0, le=59)
+    day: int = Field(2, ge=0, le=6)
+
+
+@app.post("/api/stations/status")
+def stations_status(body: StatusIn):
+    return {"status": status.check(body.stations, body.day, body.hour, body.minute),
+            "disclaimer": "Reported status only: no open source verifies that a charger is free or working right now."}
+
+
+@app.get("/api/energy/{vehicle_id}")
+def energy_curve(vehicle_id: str, speed: Optional[float] = Query(None, ge=0, le=200), ac: bool = True):
+    if vehicle_id not in data.VEHICLES:
+        raise HTTPException(404, f"Unknown vehicle '{vehicle_id}'")
+    out = {"vehicle_id": vehicle_id, **energy.public_curve(vehicle_id), "estimate": True}
+    if speed is not None:
+        out["wh_per_km"] = energy.interp(vehicle_id, speed, ac)
+    return out
