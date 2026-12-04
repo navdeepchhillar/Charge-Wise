@@ -157,6 +157,24 @@ label.check{display:flex;gap:6px;align-items:center;margin-top:10px;color:var(--
 .switch{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink);font-size:12.5px;margin:0}
 .convo{margin-top:8px;display:flex;flex-direction:column;gap:5px;max-height:170px;overflow-y:auto}
 .convo:empty{display:none}
+.logo-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    color: inherit;
+}
+
+.logo-link svg {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    display: block;
+}
+
+.logo-link span {
+    line-height: 1;
+}
 .bub{padding:6px 10px;border-radius:12px;font-size:12.5px;max-width:92%}
 .bub.me{align-self:flex-end;background:var(--info-soft);color:#1d4ab8}
 .bub.bot{align-self:flex-start;background:var(--bg)}
@@ -195,14 +213,12 @@ select{max-width:100%;text-overflow:ellipsis}
 <body>
 <header>
   <div class="logo">
-    <a href="/" style="text-decoration: none; color: inherit;">
-        <div>
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <rect x="2" y="2" width="20" height="20" rx="6" fill="#0d9f6e"/>
-                <path d="M13 5 7.5 13H12l-1 6 5.5-8H12l1-6Z" fill="#fff"/>
-            </svg>
-            Chargewise
-        </div>
+    <a href="/" class="logo-link">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="6" fill="#0d9f6e"/>
+            <path d="M13 5 7.5 13H12l-1 6 5.5-8H12l1-6Z" fill="#fff"/>
+        </svg>
+        <span>Chargewise</span>
     </a>
 </div>
   <span class="tag">EV trip assistant · say where you're going</span>
