@@ -96,25 +96,51 @@ def straight_route(a: Tuple[float, float], b: Tuple[float, float]) -> Dict:
     return {"points": pts, "dist_km": dist, "speed_kmh": [55.0] * len(dist), "source": "estimate"}
 
 
-def compact(route: Dict, step_km: float = 0.5, max_points: int = 2500) -> Dict:
-    """Merge tiny segments so the route is light enough to send to the browser and back (keeps speeds)."""
+def _turn_deg(a, b, c) -> float:
+    """Heading change at b (degrees) for the path a → b → c."""
+    import math
+    k = math.cos(math.radians(b[0]))
+    h1 = math.atan2(b[0] - a[0], (b[1] - a[1]) * k)
+    h2 = math.atan2(c[0] - b[0], (c[1] - b[1]) * k)
+    d = abs(math.degrees(h2 - h1)) % 360
+    return 360 - d if d > 180 else d
+
+
+def compact(route: Dict, step_km: float = 0.5, max_points: int = 4000) -> Dict:
+    """Merge tiny segments so the route is light enough to send to the browser and back (keeps speeds).
+    Bends are kept (any turn over 12°), so the drawn line and the simulated drive follow the road instead of
+    cutting across corners; only long straight stretches are thinned."""
+    pts_in = route["points"]
     total = sum(route["dist_km"])
     step = max(step_km, total / max_points)
-    pts, dist, spd = [route["points"][0]], [], []
-    acc_d = acc_t = 0.0
-    for p, d, s in zip(route["points"][1:], route["dist_km"], route["speed_kmh"]):
-        acc_d += d; acc_t += d / max(s, 1.0)
-        if acc_d >= step:
-            pts.append(p); dist.append(acc_d); spd.append(acc_d / acc_t if acc_t else 50.0)
-            acc_d = acc_t = 0.0
-    if acc_d > 0 or len(pts) == 1:
-        pts.append(route["points"][-1]); dist.append(acc_d); spd.append(acc_d / acc_t if acc_t else 50.0)
+    min_bend_km = max(0.02, total / max_points / 2)
+    n = len(pts_in)
+    while True:
+        pts, dist, spd = [pts_in[0]], [], []
+        acc_d = acc_t = 0.0
+        for i, (p, d, s) in enumerate(zip(pts_in[1:], route["dist_km"], route["speed_kmh"]), start=1):
+            acc_d += d; acc_t += d / max(s, 1.0)
+            bend = i < n - 1 and acc_d >= min_bend_km and _turn_deg(pts[-1], p, pts_in[i + 1]) > 12
+            if acc_d >= step or bend:
+                pts.append(p); dist.append(acc_d); spd.append(acc_d / acc_t if acc_t else 50.0)
+                acc_d = acc_t = 0.0
+        if acc_d > 0 or len(pts) == 1:
+            pts.append(pts_in[-1]); dist.append(acc_d); spd.append(acc_d / acc_t if acc_t else 50.0)
+        if len(pts) <= max_points:
+            break
+        min_bend_km *= 2; step *= 1.5
     return {"points": pts, "dist_km": dist, "speed_kmh": [round(x, 1) for x in spd], "source": route["source"]}
 
 
 def drive_route(a: Tuple[float, float], b: Tuple[float, float]) -> Tuple[Dict, Optional[str]]:
     """Driving route a → b with per-segment km and speed. Falls back to an estimate with a warning."""
-    url = f"{OSRM_URL}/route/v1/driving/{a[1]:.6f},{a[0]:.6f};{b[1]:.6f},{b[0]:.6f}"
+    return drive_route_via([a, b])
+
+
+def drive_route_via(points: List[Tuple[float, float]]) -> Tuple[Dict, Optional[str]]:
+    """Driving route through every point in order (start, charging stops…, destination)."""
+    coords = ";".join(f"{p[1]:.6f},{p[0]:.6f}" for p in points)
+    url = f"{OSRM_URL}/route/v1/driving/{coords}"
     try:
         res = net.get_json(url, params={"overview": "full", "geometries": "geojson", "annotations": "distance,duration",
                                         "steps": "false", "alternatives": "false"}, ttl=ROUTE_TTL_S, timeout=12, retries=1)
@@ -124,7 +150,9 @@ def drive_route(a: Tuple[float, float], b: Tuple[float, float]) -> Tuple[Dict, O
         return out, ("Using a saved route (router unreachable)." if res.stale else None)
     except (net.UpstreamError, KeyError, ValueError, TypeError, IndexError) as e:
         reason = e.reason if isinstance(e, net.UpstreamError) else type(e).__name__
-        return straight_route(a, b), f"Road routing unavailable ({reason}): distances and times are estimates."
+        if len(points) > 2:
+            raise
+        return straight_route(points[0], points[-1]), f"Road routing unavailable ({reason}): distances and times are estimates."
 
 
 def detour_table(pairs: List[Tuple[Tuple[float, float], Tuple[float, float]]]) -> Dict[int, Tuple[float, float]]:

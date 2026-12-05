@@ -54,8 +54,37 @@ def test_battery_is_not_confused_with_reserve_or_target():
     assert (s["battery_pct"], s["reserve_pct"], s["target_pct"]) == (30, 10, 90)
 
 
-def test_small_talk_is_unknown():
-    assert parse("hello")["intents"] == ["unknown"]
+def test_small_talk_is_not_a_place():
+    assert parse("hello")["intents"] == ["smalltalk"]
+    assert "destination" not in parse("hello")["slots"]
+
+
+@pytest.mark.parametrize("text", ["cancel everything", "cancel it all", "never mind", "forget it", "stop everything",
+                                  "clear the plan", "start over", "cancel", "reset", "cancel the trip to Rajiv Chowk"])
+def test_cancel_is_never_a_destination(text):
+    r = parse(text)
+    assert r["intents"] == ["cancel"] and "destination" not in r["slots"]
+
+
+@pytest.mark.parametrize("text,pct", [
+    ("battery 40", 40), ("40 percent left", 40), ("I'm at 35", 35), ("car is at 60%", 60), ("half battery", 50),
+    ("fully charged", 100), ("battery shows 72", 72), ("soc 55", 55), ("I have 30", 30), ("only 18% now", 18),
+    ("it's showing forty two percent", 42), ("battery's 64 percent", 64), ("I still have 22 left", 22),
+    ("30 percent, keep 10% reserve", 30)])
+def test_battery_said_many_ways(text, pct):
+    assert parse(text)["slots"].get("battery_pct") == pct
+
+
+def test_bare_number_answers_the_battery_question():
+    assert "battery_pct" not in parse("40")["slots"]
+    assert parse("40", {"awaiting": "battery"})["slots"]["battery_pct"] == 40
+
+
+def test_sentences_are_not_guessed_as_places():
+    for t in ("can you do something about this", "what is going on", "I want that one"):
+        assert parse(t)["intents"] == ["unknown"]
+    assert parse("Mysore Palace")["slots"]["destination"] == "Mysore Palace"
+    assert parse("Mysore Palace", {"awaiting": "destination"})["confidence"] > 0.5
 
 
 # ── energy model ──────────────────────────────────────────────────────────────
@@ -210,6 +239,10 @@ def offline_trip(monkeypatch):
     monkeypatch.setattr(trip, "drive_route", lambda a, b: (route, None))
     monkeypatch.setattr(trip, "detour_table", lambda pairs: {})
 
+    def no_via(points):
+        raise net.UpstreamError("osrm", "offline test")
+    monkeypatch.setattr(trip.routing, "drive_route_via", no_via)
+
     def corridor(path, radius):
         return [s for s in data.stations() if trip.Polyline(path).project((s["lat"], s["lng"]))[1] <= radius], ["test"], []
     monkeypatch.setattr(trip, "corridor_stations", corridor)
@@ -338,7 +371,7 @@ def test_api_intent_and_energy_and_vehicles():
     v = client.get("/api/vehicles").json()
     assert len(v) >= 12 and all(len(x["consumption"]["wh_per_km_ac"]) == len(x["consumption"]["speeds_kmh"]) for x in v)
     h = client.get("/api/health").json()
-    assert h["version"] == "3.0.0" and h["disclaimers"]
+    assert h["version"] == "3.1.0" and h["disclaimers"]
 
 
 def test_api_trip_plan(offline_trip):
@@ -410,15 +443,15 @@ def test_ai_fallback_is_off_without_a_key(monkeypatch):
     for k in ("GEMINI_API_KEY", "LLM_BASE_URL", "LLM_API_KEY"):
         monkeypatch.delenv(k, raising=False)
     assert llm.enabled() is None and llm.parse("anything") is None
-    j = client.post("/api/intent", json={"text": "hello"}).json()
-    assert j["intents"] == ["unknown"] and j["understood_by"] == "rules"
+    j = client.post("/api/intent", json={"text": "blah blah something"}).json()
+    assert j["intents"] == ["unknown"] and j["understood_by"] == "rules" and "say it again" in j["reply"]
 
 
 def test_ai_fallback_only_for_what_rules_miss_and_is_validated(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     asked = []
 
-    def fake(text):
+    def fake(text, ctx=None):
         asked.append(text)
         return ('{"intents": ["plan_trip", "set_battery", "launch_rocket"], "slots": {"destination": "Jaipur", '
                 '"battery_pct": 140, "reserve_pct": 15, "preset": "cheapest", "vehicle_id": "spaceship"}}')
@@ -436,11 +469,45 @@ def test_ai_fallback_only_for_what_rules_miss_and_is_validated(monkeypatch):
 def test_ai_failure_falls_back_to_rules(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
 
-    def boom(text):
+    def boom(text, ctx=None):
         raise net.UpstreamError("generativelanguage.googleapis.com", "HTTP 429")
     monkeypatch.setattr(llm, "_ask", boom)
-    j = client.post("/api/intent", json={"text": "need some juice before Jaipur"}).json()
+    j = client.post("/api/intent", json={"text": "Mysore Palace"}).json()          # a short place guess survives
     assert j["understood_by"] == "rules" and j["intents"] == ["plan_trip"]
+    j = client.post("/api/intent", json={"text": "need some juice before Jaipur"}).json()
+    assert j["intents"] == ["unknown"] and j["reply"]                              # unclear: ask again, don't act
+
+
+def test_groq_is_used_when_its_key_is_set(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "g")
+    seen = {}
+
+    def fake_get(url, **kw):
+        seen.update(url=url, **kw)
+        return net.Result({"choices": [{"message": {"content": '{"intents": ["cancel"], "slots": {"destination": "x"}}'}}]})
+    monkeypatch.setattr(llm.net, "get_json", fake_get)
+    assert llm.enabled() == "groq"
+    assert llm.parse("scrap all of it", {"has_plan": True}) == {"intents": ["cancel"], "slots": {}}
+    assert "api.groq.com" in seen["url"] and seen["headers"]["Authorization"] == "Bearer g"
+
+
+def test_route_is_redrawn_through_a_detour_stop(offline_trip, monkeypatch):
+    p0 = trip.plan(_req(soc=20))
+    assert p0["stops"]
+    st = p0["stops"][0]["station"]
+    via_pts = [START, (st["lat"], st["lng"]), END]
+    seg = [trip.haversine_km(a, b) for a, b in zip(via_pts, via_pts[1:])]
+    got = []
+
+    def via(points):
+        got.append(points)
+        return {"points": via_pts, "dist_km": seg, "speed_kmh": [60.0, 60.0], "source": "osrm"}, None
+    monkeypatch.setattr(trip.routing, "drive_route_via", via)
+    monkeypatch.setattr(trip, "VIA_KM", -1)          # force: treat every stop as off the line
+    p = trip.plan(_req(soc=20))
+    assert got and p["route"]["via_stops"] and p["route"]["path_changed"]
+    assert [tuple(x) for x in p["route"]["path"]][1] == pytest.approx((st["lat"], st["lng"]), abs=1e-4)
+    assert p["stops"][0]["along_km"] == pytest.approx(seg[0], abs=0.2)
 
 
 def test_gemini_request_shape(monkeypatch):

@@ -2,6 +2,8 @@
 
 Off unless a key is configured, so the app stays free and works offline by default.
 
+  GROQ_API_KEY                   Groq (free tier from https://console.groq.com/keys): fast Llama models,
+                                 GROQ_MODEL, default "llama-3.3-70b-versatile". Tried first when set.
   GEMINI_API_KEY                 Google Gemini (free tier from https://aistudio.google.com/apikey)
                                  GEMINI_MODEL, default "gemini-2.5-flash"
   LLM_BASE_URL + LLM_API_KEY     any OpenAI-compatible chat API (OpenAI, Groq free tier, OpenRouter, a local
@@ -22,7 +24,7 @@ from . import data, net
 
 INTENTS = {"plan_trip", "set_battery", "set_reserve", "set_target", "set_preset", "set_vehicle", "set_ac",
            "set_speed", "set_voice", "find_nearby", "start_ride", "stop_ride", "simulate_ride", "report_issue",
-           "ask_battery", "ask_range", "ask_eta", "ask_next_stop", "repeat", "help"}
+           "ask_battery", "ask_range", "ask_eta", "ask_next_stop", "repeat", "help", "cancel", "confirm", "deny"}
 PROMPT = """You turn what an electric-car driver said into JSON for a trip-planning app. Reply with JSON only:
 {"intents": [...], "slots": {...}}
 intents: any of %s (empty list if none applies).
@@ -31,11 +33,23 @@ slots (only those the driver actually said):
   battery_pct (0-100, the car's current battery), reserve_pct (5-30, minimum to keep),
   target_pct (50-100, charge up to), preset ("balanced"|"fastest"|"cheapest"|"reliable"),
   vehicle_id (one of %s), ac (true/false), highway_kmh (40-160), voice (true/false for spoken replies).
+Rules:
+- "cancel": the driver wants to drop the current plan / stop everything / start over ("cancel everything",
+  "forget it", "never mind"). Never turn such a sentence into a destination.
+- Only set destination when the driver clearly names a place to go to. Words like "everything", "it", "that"
+  are never places. If unsure, leave it out.
+- battery_pct: the car's current charge however it is phrased ("I'm on 40", "40 left", "car shows forty",
+  "half battery" = 50, "full" = 100). A bare number answering "what's your battery?" is battery_pct.
+- "confirm"/"deny": yes / no answers to the app's last question.
+- If the sentence makes no sense for this app, return {"intents": [], "slots": {}}.
 The driver may mix English and Hindi. Never guess numbers that weren't said.
+App state: %s
 Driver said: %s"""
 
 
 def enabled() -> Optional[str]:
+    if os.environ.get("GROQ_API_KEY"):
+        return "groq"
     if os.environ.get("GEMINI_API_KEY"):
         return "gemini"
     if os.environ.get("LLM_BASE_URL") and os.environ.get("LLM_API_KEY"):
@@ -43,9 +57,20 @@ def enabled() -> Optional[str]:
     return None
 
 
-def _ask(text: str) -> str:
-    prompt = PROMPT % (", ".join(sorted(INTENTS)), ", ".join(data.VEHICLES), json.dumps(text))
+def _chat(base: str, key: str, model: str, prompt: str) -> str:
+    body = {"model": model, "temperature": 0, "max_tokens": 300,
+            "response_format": {"type": "json_object"}, "messages": [{"role": "user", "content": prompt}]}
+    r = net.get_json(f"{base.rstrip('/')}/chat/completions", body=json.dumps(body).encode(), ttl=3600, timeout=6,
+                     retries=1, headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+    return r.data["choices"][0]["message"]["content"]
+
+
+def _ask(text: str, context: Optional[Dict] = None) -> str:
+    prompt = PROMPT % (", ".join(sorted(INTENTS)), ", ".join(data.VEHICLES), json.dumps(context or {}), json.dumps(text))
     kind = enabled()
+    if kind == "groq":
+        return _chat("https://api.groq.com/openai/v1", os.environ["GROQ_API_KEY"],
+                     os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"), prompt)
     if kind == "gemini":
         model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
         body = {"contents": [{"parts": [{"text": prompt}]}],
@@ -54,12 +79,7 @@ def _ask(text: str) -> str:
                          body=json.dumps(body).encode(), ttl=3600, timeout=8, retries=1,
                          headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
         return r.data["candidates"][0]["content"]["parts"][0]["text"]
-    base = os.environ["LLM_BASE_URL"].rstrip("/")
-    body = {"model": os.environ.get("LLM_MODEL", "gpt-4o-mini"), "temperature": 0,
-            "response_format": {"type": "json_object"}, "messages": [{"role": "user", "content": prompt}]}
-    r = net.get_json(f"{base}/chat/completions", body=json.dumps(body).encode(), ttl=3600, timeout=8, retries=1,
-                     headers={"Content-Type": "application/json", "Authorization": f"Bearer {os.environ['LLM_API_KEY']}"})
-    return r.data["choices"][0]["message"]["content"]
+    return _chat(os.environ["LLM_BASE_URL"], os.environ["LLM_API_KEY"], os.environ.get("LLM_MODEL", "gpt-4o-mini"), prompt)
 
 
 def _num(v, lo: float, hi: float) -> Optional[float]:
@@ -95,15 +115,17 @@ def validate(raw: Dict) -> Dict:
         intents.append("plan_trip")
     if "destination" not in out:
         intents = [i for i in intents if i != "plan_trip"]
+    if "cancel" in intents:
+        intents, out = ["cancel"], {}
     return {"intents": intents, "slots": out}
 
 
-def parse(text: str) -> Optional[Dict]:
+def parse(text: str, context: Optional[Dict] = None) -> Optional[Dict]:
     """AI understanding of `text`, or None if disabled / failed / nothing usable."""
     if not enabled():
         return None
     try:
-        reply = _ask(text)
+        reply = _ask(text, context)
         m = re.search(r"\{.*\}", reply, re.S)
         got = validate(json.loads(m.group(0) if m else reply))
     except (net.UpstreamError, KeyError, IndexError, TypeError, ValueError, AttributeError):
