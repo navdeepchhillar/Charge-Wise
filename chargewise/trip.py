@@ -31,6 +31,7 @@ from .enrich import enrich
 from .geo import Polyline, haversine_km
 from .providers import corridor_queries, corridor_stations, OVERPASS_URLS
 from .ranking import CHARGE_EFF, SAFETY, Approach, RankRequest, StationIn, _charge_minutes, rank
+from . import routing
 from .routing import CITY_TRAFFIC, detour_table, drive_route
 
 MAX_STOPS = 8
@@ -419,7 +420,42 @@ def plan(req: TripRequest) -> Dict:
     }
     if browser_fb:
         out["browser_fallback"] = browser_fb
+    _route_via_stops(out, prof, here, dest_pt, req, warnings)
     return out
+
+
+VIA_KM = 0.15     # a stop further than this from the drawn route ⇒ the route is re-drawn through it
+
+
+def _route_via_stops(out: Dict, prof: "Profile", here, dest_pt, req: TripRequest, warnings: List[str]) -> None:
+    """If a charging stop is off the planned line (a detour), fetch the real road route that goes through every
+    stop, so the map, the simulated drive and the progress tracking all drive *to* the charger and on to the
+    destination. Idempotent: on the next re-plan the stops are on the route already and nothing is fetched."""
+    stops = out["stops"]
+    if not stops or out["route"]["source"] != "osrm":
+        return
+    pts = [(s["station"]["lat"], s["station"]["lng"]) for s in stops]
+    if all(prof.line.project(p)[1] <= VIA_KM for p in pts):
+        return
+    try:
+        r, w = routing.drive_route_via([here] + pts + [dest_pt])
+    except Exception:  # noqa: BLE001 - keep the straight-through route; stops still show their detour
+        return
+    if r.get("source") != "osrm" or len(r["points"]) < 2:
+        return
+    p2 = Profile(r["points"], r["speed_kmh"], req.vehicle_id, req.ac, req.highway_kmh)
+    for st in stops:
+        along = p2.line.project((st["station"]["lat"], st["station"]["lng"]))[0]
+        st["along_km"] = round(along, 1)
+        st["km_from_here"] = round(along, 1)
+        st["station"]["along_km"] = round(along, 2)
+        st["on_route"] = True
+    rt = out["route"]
+    rt.update(path=[[round(a, 5), round(b, 5)] for a, b in r["points"]], speed_kmh=r["speed_kmh"],
+              distance_km=round(p2.length, 1), progress_km=0.0, remaining_km=round(p2.length, 1),
+              remaining_min=round(p2.min_between(0, p2.length)), path_changed=True, via_stops=True)
+    if w:
+        out["warnings"].append(w)
 
 
 def _dur(minutes: float) -> str:
