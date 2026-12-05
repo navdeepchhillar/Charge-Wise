@@ -43,6 +43,8 @@ def normalize(text: str) -> str:
     t = re.sub(r"\bper\s*cent\b|\bprati?shat\b", "percent", t)
     t = re.sub(r"\bkm\s*/\s*h\b|\bkmph\b|\bkm per hour\b|\bkilometers? per hour\b|\bkilometres? per hour\b", "kmh", t)
     t = words_to_numbers(t)
+    t = re.sub(r"\bbattery'?s\b", "battery is", t)
+    t = re.sub(r"\b(\d{1,3})\s*(?:p\.?c\.?|pc)\b", r"\1 percent", t)
     return re.sub(r"\s+", " ", t)
 
 
@@ -83,7 +85,22 @@ def _original_case(raw: str, found: str) -> str:
     return raw[m.start():m.end()] if m else found
 
 
-def parse(text: str) -> Dict:
+_NOT_PLACE = re.compile(
+    r"\b(i|me|my|you|your|we|please|can|could|would|should|will|what|why|how|when|who|which|is|are|was|do|does|did|"
+    r"don'?t|not|no|yes|cancel|stop|start|end|clear|reset|set|change|make|turn|tell|show|give|want|need|help|"
+    r"everything|anything|something|nothing|battery|charge|charging|percent|kmh|mute|unmute|voice|sorry|again|"
+    r"hello|hi|hey|thanks|ok|okay|wait|hold|repeat|plan|trip|route|ride|kya|kaise|karo|nahi)\b")
+
+
+def _looks_like_place(t: str) -> bool:
+    """A bare place name ("Mysore Palace", "sector 65 gurugram"), not a sentence or a command."""
+    words = t.split()
+    return 1 <= len(words) <= 6 and len(t) >= 3 and bool(re.search(r"[a-z]{3}", t)) and not _NOT_PLACE.search(t)
+
+
+def parse(text: str, context: Optional[Dict] = None) -> Dict:
+    """context (optional, from the app): {"awaiting": "battery"|"destination"|"confirm", "has_plan": bool,
+    "trip_active": bool}: lets a bare "40" answer "what's your battery?" and "yes" confirm a guessed place."""
     raw = (text or "").strip()
     t = normalize(raw)
     slots: Dict = {}
@@ -103,19 +120,45 @@ def parse(text: str) -> Dict:
     if m:
         slots["target_pct"] = float(m.group(1)); add("set_target")
     bat = None
-    for pat in (r"(?:battery|charge|soc)\s*(?:is|at|of|=|:|level is|level|left|remaining|hai)?\s*(?:about|around|only|just)?\s*" + PCT,
-                r"(?:i have|i've got|i got|got|have|having|with|only|at)\s*(?:about|around|only|just)?\s*" + PCT + r"(?:\s*(?:battery|charge|left))?",
-                PCT + r"\s*(?:battery|charge|left|remaining)",
-                r"(?:battery|charge)\s*(?:is at|is|at|hai|level is)?\s*(?:about|around|only|just)?\s*(\d{1,3})\b(?!\s*(?:km|kmh|minutes?))"):
+    for pat in (r"(?:battery|charge|soc|state of charge)\s*(?:level|percentage|status)?\s*(?:is|at|of|=|:|level is|left|remaining|hai|reads|shows|says|showing|is showing|is at|is on|is around|is about|currently)?\s*(?:about|around|only|just|roughly|nearly|almost|approximately|currently|now)?\s*" + PCT,
+                r"(?:i have|i've got|i got|got|have|having|with|only|at|i'?m at|i am at|we'?re at|car is at|car has|it'?s at|it has|currently|now|showing|shows|reads|says)\s*(?:about|around|only|just|roughly|nearly|almost|approximately)?\s*" + PCT + r"(?:\s*(?:battery|charge|left))?",
+                PCT + r"\s*(?:battery|charge|charged|left|remaining|soc|on the battery|in the battery|on my car|hai|bachi|bacha)",
+                r"(?:battery|charge|soc)\s*(?:level|percentage)?\s*(?:is at|is|at|hai|level is|reads|shows|says|showing|=|:)?\s*(?:about|around|only|just|roughly|nearly)?\s*(\d{1,3})\b(?!\s*(?:km|kmh|minutes?|kilomet\w*|rupees?))",
+                r"(?:i'?m|i am|we'?re|car is|it'?s|i'?m on|we are)\s*(?:at|on)\s*(?:about|around|only|just)?\s*(\d{1,3})\b(?!\s*(?:km|kmh|minutes?|kilomet\w*|percent\s*(?:reserve|buffer)))(?=\s*(?:$|[.,!?]|battery|charge|now|right now|left))",
+                r"(?:i have|i've got|i got|got|having|i still have)\s*(?:about|around|only|just)?\s*(\d{1,3})\b(?=\s*(?:$|[.,!?]|left|now|right now))",
+                r"(\d{1,3})\s*(?:percent\s*)?(?:charged|charge left|battery left|left in (?:the )?battery)"):
         for m in re.finditer(pat, t):
             span_txt = t[max(0, m.start() - 22):m.start()]
             if re.search(r"reserve|buffer|keep|minimum|at least|(?:charge|fill|top)\s*(?:it\s*)?(?:up\s*)?(?:to|till|until|upto)\s*$", span_txt + " "):
                 continue
             if "target_pct" in slots and float(m.group(1)) == slots["target_pct"] and re.search(r"(?:to|till|until|upto)\s*$", t[:m.start()]):
                 continue
+            if "reserve_pct" in slots and float(m.group(1)) == slots["reserve_pct"]:
+                continue
             bat = float(m.group(1)); break
         if bat is not None:
             break
+    if bat is None:
+        if re.search(r"\b(?:fully charged|full charge|full battery|battery (?:is )?full|100 percent charged)\b", t):
+            bat = 100.0
+        elif re.search(r"\b(?:half (?:battery|charge|charged)|battery (?:is )?(?:at )?half|half full)\b", t):
+            bat = 50.0
+        elif re.search(r"\b(?:quarter (?:battery|charge)|battery (?:is )?(?:at )?(?:a )?quarter)\b", t):
+            bat = 25.0
+    if bat is None:
+        # any other "N percent" that isn't the reserve or the charge target is the battery level
+        for m in re.finditer(PCT, t):
+            v = float(m.group(1))
+            before = t[max(0, m.start() - 25):m.start()]
+            if re.search(r"reserve|buffer|keep|minimum|at least|(?:to|till|until|upto|target|limit)\s*$", before):
+                continue
+            if v in (slots.get("reserve_pct"), slots.get("target_pct")):
+                continue
+            bat = v; break
+    if bat is None and (context or {}).get("awaiting") == "battery":
+        m = re.fullmatch(r"(?:it'?s |about |around )?(\d{1,3})(?: percent)?", t.strip(" .!"))
+        if m:
+            bat = float(m.group(1))
     if bat is not None and 0 <= bat <= 100:
         slots["battery_pct"] = bat; add("set_battery")
 
@@ -186,8 +229,12 @@ def parse(text: str) -> Dict:
     if re.search(r"\b(start|begin|resume)\s+(?:the\s+)?(?:ride|trip|navigation|driving|journey|tracking)\b|"
                  r"\blet'?s go\b|\bchalo\b(?!.*jana)", t):
         add("start_ride")
-    if re.search(r"\b(stop|end|cancel|finish|pause)\s+(?:the\s+)?(?:ride|trip|navigation|driving|journey|tracking)\b|"
-                 r"\bcancel\b$", t):
+    if re.search(r"\b(cancel|clear|reset|abort|scrap|discard|delete|remove|forget|drop)\b.{0,20}\b(everything|all|it|that|this|"
+                 r"(?:the |my )?(?:plan|trip|route|destination|journey|navigation))\b|"
+                 r"\b(stop|end)\s+(?:everything|all|it all)\b|\bnever ?mind\b|\bforget (?:it|about it)\b|\bstart (?:over|again|fresh)\b|"
+                 r"^(?:cancel|clear|reset|abort|stop)(?: please| now)?$|\b(?:rehne do|chhodo|cancel karo|band karo)\b", t):
+        add("cancel")
+    elif re.search(r"\b(stop|end|cancel|finish|pause)\s+(?:the\s+|my\s+|this\s+)?(?:ride|trip|navigation|driving|journey|tracking|simulation|sim|demo)\b", t):
         add("stop_ride")
     if re.search(r"\b(repeat|say (?:that|it) again|again please|what did you say)\b", t):
         add("repeat")
@@ -196,15 +243,25 @@ def parse(text: str) -> Dict:
     if re.search(r"\bsimulat\w*\b", t):
         add("simulate_ride")
 
-    if dest:
+    ctx = context or {}
+    if re.fullmatch(r"(yes|yeah|yep|yup|sure|ok|okay|correct|right|haan|ha|han|ji|theek hai|that'?s right|go ahead|do it)[.! ]*", t):
+        add("confirm")
+    elif re.fullmatch(r"(no|nope|nah|wrong|not that|nahi|na|galat)[.! ]*", t):
+        add("deny")
+    elif re.fullmatch(r"(hi|hello|hey|thanks|thank you|thank you so much|thx|cool|great|nice|good|shukriya|dhanyavaad)[.! ]*", t):
+        add("smalltalk")
+
+    if dest and "cancel" not in intents:
         slots["destination"] = _original_case(raw, dest)
         add("plan_trip")
-    elif not intents and len(t) >= 3 and not re.fullmatch(r"[\d\s.%]+", t) and \
-            not re.search(r"\b(hi|hello|hey|thanks|thank you|ok|okay|yes|no)\b$", t):
-        # nothing recognised: treat it like a maps search box (a guess: low confidence)
+    elif not intents and _looks_like_place(t):
+        # nothing recognised but it reads like a place name: treat it like a maps search box (a guess, so the
+        # app asks "did you mean…?" unless it was waiting for a destination)
         slots["destination"] = _clean_place(raw)
         add("plan_trip")
-        guessed = True
+        guessed = ctx.get("awaiting") != "destination"
 
+    if "cancel" in intents:     # "cancel everything" wins over anything else in the sentence
+        intents = ["cancel"]
     return {"text": raw, "normalized": t, "intents": intents or ["unknown"], "slots": slots,
             "confidence": 0.4 if guessed else 0.9 if intents and "unknown" not in intents else 0.3}

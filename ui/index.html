@@ -157,6 +157,24 @@ label.check{display:flex;gap:6px;align-items:center;margin-top:10px;color:var(--
 .switch{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink);font-size:12.5px;margin:0}
 .convo{margin-top:8px;display:flex;flex-direction:column;gap:5px;max-height:170px;overflow-y:auto}
 .convo:empty{display:none}
+.logo-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    color: inherit;
+}
+
+.logo-link svg {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    display: block;
+}
+
+.logo-link span {
+    line-height: 1;
+}
 .bub{padding:6px 10px;border-radius:12px;font-size:12.5px;max-width:92%}
 .bub.me{align-self:flex-end;background:var(--info-soft);color:#1d4ab8}
 .bub.bot{align-self:flex-start;background:var(--bg)}
@@ -169,6 +187,7 @@ label.check{display:flex;gap:6px;align-items:center;margin-top:10px;color:var(--
 .sugg button:first-child{border-top:0}
 .sugg button:hover{background:var(--bg)}
 .sugg small{display:block;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ask{display:flex;gap:6px;align-items:center}
 .ask .input{flex:1;width:auto;min-width:0}
 .speeds[hidden],.sugg[hidden]{display:none}
 #rideBtns{flex-wrap:wrap}
@@ -190,24 +209,61 @@ label.check{display:flex;gap:6px;align-items:center;margin-top:10px;color:var(--
 .disc{font-size:11px;color:var(--muted);margin:6px 0 0;padding-left:16px}
 .disc li{margin:2px 0}
 select{max-width:100%;text-overflow:ellipsis}
+/* ── v3.1: chat banner, mic by Plan trip, floating live dashboard ── */
+.chat-banner{display:flex;align-items:center;gap:8px;width:100%;font:inherit;text-align:left;cursor:pointer;background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--radius);padding:9px 12px;box-shadow:var(--shadow);color:var(--ink);font-weight:650}
+.chat-banner span{flex:1;min-width:0}
+.chat-banner small{display:block;font-weight:500;color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-banner .unread{width:8px;height:8px;border-radius:50%;background:var(--info)}
+.chat-banner[aria-expanded="true"] b{transform:rotate(180deg)}
+.small-mic{width:36px;height:36px;font-size:15px}
+.mic-btn.on{background:var(--bad);border-color:var(--bad);color:#fff;animation:micpulse 1.2s infinite}
+.reply{margin-top:8px;font-size:12.5px;background:var(--bg);border-radius:10px;padding:7px 10px}
+.reply.me{background:var(--info-soft);color:#1d4ab8}
+.dash{position:absolute;z-index:600;top:12px;right:12px;width:250px;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);
+  border:1px solid var(--line);border-radius:var(--radius);padding:9px 11px;box-shadow:0 6px 24px rgba(0,0,0,.14);transition:transform .35s ease,opacity .35s}
+.dash-top{display:flex;align-items:baseline;gap:6px}
+.dash-top b{font-size:20px;font-variant-numeric:tabular-nums}
+.dash-min{margin-left:auto;border:0;background:var(--bg);border-radius:6px;width:24px;height:22px;cursor:pointer;font:700 14px/1 system-ui;color:var(--muted)}
+.dash .battery{margin:5px 0 6px}
+.dash .gauges{gap:5px}.dash .g{padding:5px 6px}.dash .g b{font-size:15px}.dash .g span{font-size:10.5px}
+.dash-range,.dash-sub{font-size:11.5px;margin:2px 0 5px}
+.dash.min .dash-more{display:none}
+.follow{top:auto;bottom:44px;right:12px}
+@media (max-width:860px){
+  .dash{top:8px;right:8px;left:8px;width:auto;padding:7px 10px}
+  .dash .gauges{grid-template-columns:repeat(3,1fr)}
+  .dash.stuck{position:fixed;top:0;left:0;right:0;border-radius:0 0 14px 14px;animation:slidein .3s ease}
+  .dash.stuck .dash-range,.dash.stuck .dash-sub:last-child{display:none}
+  @keyframes slidein{from{transform:translateY(-100%)}to{transform:translateY(0)}}
+}
 </style>
 </head>
 <body>
 <header>
   <div class="logo">
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="#0d9f6e"/><path d="M13 5 7.5 13H12l-1 6 5.5-8H12l1-6Z" fill="#fff"/></svg>
-    Chargewise
-  </div>
+    <a href="/" class="logo-link">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="6" fill="#0d9f6e"/>
+            <path d="M13 5 7.5 13H12l-1 6 5.5-8H12l1-6Z" fill="#fff"/>
+        </svg>
+        <span>Chargewise</span>
+    </a>
+</div>
   <span class="tag">EV trip assistant · say where you're going</span>
   <button class="btn small" id="setupBtn" style="margin-left:auto">⚙ Setup</button>
   <span class="pill" id="apiPill" style="margin-left:0"><i class="dot" id="apiDot"></i><span id="apiText">connecting…</span></span>
 </header>
 <main>
   <aside>
-    <section class="card assistant" aria-label="Voice assistant">
+    <button class="chat-banner" id="chatBanner" aria-expanded="false" aria-controls="chatCard">
+      <span>💬 Assistant chat <small id="chatLast">Say or type a command · 🎤 is next to Plan trip</small></span>
+      <i class="unread" id="chatUnread" hidden></i><b id="chatChevron">▾</b>
+    </button>
+    <section class="card assistant" aria-label="Voice assistant" id="chatCard" hidden>
       <div class="ask">
         <button class="mic" id="micBtn" title="Speak (Web Speech API)" aria-label="Speak a command">🎤</button>
-        <input type="text" id="askInput" autocomplete="off" placeholder="Where to? e.g. Going to Gurgaon sector 65, I have 25% battery" aria-label="Type a destination or command">
+        <input type="text" id="askInput" autocomplete="off" placeholder="e.g. Going to Gurgaon sector 65, I have 25% battery" aria-label="Type a destination or command">
         <button class="btn small" id="askGo">Go</button>
       </div>
       <div class="ask-row">
@@ -218,7 +274,7 @@ select{max-width:100%;text-overflow:ellipsis}
         <button class="chip">Going to Mysore Palace, I have 30% battery</button>
         <button class="chip">Find the nearest charger</button>
         <button class="chip">Prefer cheapest, keep 15% reserve</button>
-        <button class="chip">How much battery do I have?</button>
+        <button class="chip">Cancel everything</button>
       </div>
       <div class="convo" id="convo" aria-live="polite"></div>
     </section>
@@ -236,7 +292,8 @@ select{max-width:100%;text-overflow:ellipsis}
         <div class="ask"><input type="text" class="input" id="tripFrom" placeholder="My location (GPS), or tap the map, or type a place" autocomplete="off">
           <button class="btn small" id="gpsBtn" title="Use my GPS location">📍</button></div>
         <label for="tripTo">To</label>
-        <input type="text" class="input" id="tripTo" placeholder="Destination, e.g. Suncity, Sector 65, Gurugram" autocomplete="off">
+        <div class="ask"><input type="text" class="input" id="tripTo" placeholder="Destination, e.g. Suncity, Sector 65, Gurugram" autocomplete="off">
+          <button class="mic small-mic" id="micTrip" title="Speak: destination, battery, or any command" aria-label="Speak a command">🎤</button></div>
         <div class="sugg" id="toSugg" hidden></div>
         <label for="tripSoc">Battery now <span class="estimate">ESTIMATE</span> <span class="val" id="tripSocVal">60%</span></label>
         <input type="range" id="tripSoc" min="1" max="100" value="60">
@@ -287,7 +344,9 @@ select{max-width:100%;text-overflow:ellipsis}
         </div>
       </div>
       <div id="tripControls" hidden>
-        <div class="controls"><button class="btn primary" id="planBtn">🧭 Plan trip</button></div>
+        <div class="controls"><button class="btn primary" id="planBtn">🧭 Plan trip</button>
+          <button class="btn mic-btn" id="micPlan" title="Speak instead of typing" aria-label="Speak a command">🎤 Speak</button></div>
+        <div class="reply" id="tripReply" hidden></div>
         <p class="muted small">Route: OSRM · places: OpenStreetMap (Nominatim/Photon) · chargers along the route: OpenStreetMap (+ Open Charge Map with a free key). All free.</p>
       </div>
       <div id="liveControls" hidden>
@@ -317,20 +376,6 @@ select{max-width:100%;text-overflow:ellipsis}
       </div>
     </section>
 
-    <section class="card" aria-label="Live dashboard">
-      <h3>Live dashboard</h3>
-      <div><b id="socNow">35%</b> <span class="muted">battery</span> <span class="estimate" id="estTag" hidden>ESTIMATE</span> <span class="val muted" id="rangeNow">– km range</span></div>
-      <div class="battery"><i id="battBar" style="width:35%"></i><em id="reserveMark" style="left:10%"></em></div>
-      <div class="gauges">
-        <div class="g"><b id="speedNow">0</b><span>km/h</span></div>
-        <div class="g"><b id="clockNow">09:00</b><span id="dayNow">Wednesday</span></div>
-        <div class="g"><b id="etaNow">–</b><span>min to destination</span></div>
-      </div>
-      <div class="progress"><i id="progBar"></i></div>
-      <div class="muted" style="font-size:12px;margin-top:4px"><span id="progText">0 / 0 km</span> · <span id="roadNow">city</span> road</div>
-      <div class="muted" style="font-size:12px;margin-top:4px" id="useNow" hidden></div>
-    </section>
-
     <div class="alert ok" id="alert" role="status" aria-live="polite">Press <b>Start ride</b> to begin.</div>
 
     <section class="card best" aria-label="Best station" id="bestCard">
@@ -353,6 +398,22 @@ select{max-width:100%;text-overflow:ellipsis}
   <div id="mapwrap">
     <div id="map" aria-label="Map"></div>
     <button class="btn small follow" id="follow" aria-pressed="true">◎ Following car</button>
+    <section class="dash" id="dash" aria-label="Live dashboard">
+      <div class="dash-top"><b id="socNow">35%</b> <span class="muted">battery</span> <span class="estimate" id="estTag" hidden>EST.</span>
+        <button class="dash-min" id="dashMin" title="Minimise" aria-label="Minimise dashboard">–</button></div>
+      <div class="battery"><i id="battBar" style="width:35%"></i><em id="reserveMark" style="left:10%"></em></div>
+      <div class="dash-more">
+        <div class="muted dash-range" id="rangeNow">– km range</div>
+        <div class="gauges">
+          <div class="g"><b id="speedNow">0</b><span>km/h</span></div>
+          <div class="g"><b id="clockNow">09:00</b><span id="dayNow">Wednesday</span></div>
+          <div class="g"><b id="etaNow">–</b><span>min left</span></div>
+        </div>
+        <div class="progress"><i id="progBar"></i></div>
+        <div class="muted dash-sub"><span id="progText">0 / 0 km</span> · <span id="roadNow">city</span></div>
+        <div class="muted dash-sub" id="useNow" hidden></div>
+      </div>
+    </section>
     <div class="legend">
       <span><i style="background:#0d9f6e"></i>Best</span>
       <span><i style="background:#34c48b"></i>Good</span>
@@ -397,16 +458,30 @@ const hav = (a, b) => { const R = 6371, r = Math.PI / 180, dLa = (b[0] - a[0]) *
 const vehicle = () => S.vehicles.find((x) => x.id === $("vehicle").value) || { battery_kwh: 50, wh_per_km: 160 };
 const pad = (n) => String(n).padStart(2, "0");
 
-async function api(path, body) {
-  const r = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
-  if (!r.ok) {
-    let msg = r.status + "";
-    let detail = null;
-    try { const j = await r.json(); detail = j.detail; msg = typeof j.detail === "string" ? j.detail : (j.detail && j.detail.message) || JSON.stringify(j.detail); } catch (_) {}
-    const e = new Error(msg); e.status = r.status; e.detail = detail;
-    throw e;
+// fetch JSON with a timeout and one quiet retry on network errors / busy upstreams (free servers drop requests)
+async function api(path, body, opts = {}) {
+  const timeoutMs = opts.timeout || (path.startsWith("/api/trip/plan") ? 45000 : 15000);
+  const tries = opts.retries != null ? opts.retries : 1;
+  for (let attempt = 0; ; attempt++) {
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const r = await fetch(path, { signal: ctrl.signal, ...(body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+      if (!r.ok) {
+        let msg = r.status + "", detail = null;
+        try { const j = await r.json(); detail = j.detail; msg = typeof j.detail === "string" ? j.detail : (j.detail && j.detail.message) || JSON.stringify(j.detail); } catch (_) {}
+        const e = new Error(msg); e.status = r.status; e.detail = detail;
+        if ([502, 503, 504].includes(r.status) && attempt < tries && !(detail && detail.browser_fallback)) { e.retry = true; throw e; }
+        throw e;
+      }
+      return await r.json();
+    } catch (err) {
+      const network = err.name === "AbortError" || err instanceof TypeError;
+      if ((network || err.retry) && attempt < tries) { await new Promise((ok) => setTimeout(ok, 700 * (attempt + 1))); continue; }
+      if (err.name === "AbortError") { const e = new Error("the server took too long to answer"); e.status = 504; throw e; }
+      if (err instanceof TypeError) { const e = new Error("no connection to the server"); e.status = 0; throw e; }
+      throw err;
+    } finally { clearTimeout(timer); }
   }
-  return r.json();
 }
 
 // ── Map ────────────────────────────────────────────────────────────────
@@ -583,6 +658,7 @@ function frame(now) {
     if (now - S.lastPoll > POLL_MS) poll();
   }
   animateCar(now);
+  if (now - (S.lastStick || 0) > 150) { S.lastStick = now; dashStick(); }   // backup for missed scroll events
   requestAnimationFrame(frame);
 }
 
@@ -646,9 +722,12 @@ function applyState({ telemetry: t, recommendation: rec }) {
 
 function animateCar(now) {
   if (!S.carTo) return;
-  const k = Math.min(1, (now - S.carT0) / POLL_MS);
+  const k = Math.min(1, (now - S.carT0) / (S.animMs || POLL_MS));
   const a = S.carFrom || S.carTo;
-  const p = [a[0] + (S.carTo[0] - a[0]) * k, a[1] + (S.carTo[1] - a[1]) * k];
+  let p = [a[0] + (S.carTo[0] - a[0]) * k, a[1] + (S.carTo[1] - a[1]) * k];
+  if (S.simAnim && TRIP.active && TRIP.sim && TRIP.route && S.simAnim.path === TRIP.route.path) {
+    const A = S.simAnim; p = pointAtKm(A.k0 + (A.k1 - A.k0) * k);       // glide along the road, not across it
+  }
   car.setLatLng(p);
   const best = S.rec && S.rec.best;
   toBest.setLatLngs(best && !probe ? [p, [best.lat, best.lng]] : []);
@@ -802,7 +881,7 @@ function setMode(mode) {
     setStationSet([...TRIP.stations.values()]);
     $("progText").textContent = "no trip yet";
     $("alert").className = "alert ok";
-    $("alert").textContent = TRIP.plan ? TRIP.plan.alert.message : "Say or type where you're going (🎤 above), or fill in From/To and press 🧭 Plan trip.";
+    $("alert").textContent = TRIP.plan ? TRIP.plan.alert.message : "Type where you're going, or tap 🎤 Speak next to 🧭 Plan trip (e.g. ‘going to Mysore, 40% battery’).";
     if (TRIP.plan) drawPlan(TRIP.plan, false);
     tripDash();
   } else {
@@ -1065,7 +1144,7 @@ async function planTrip(opts = {}) {
   if (S.mode !== "trip") setMode("trip");
   const replan = !!opts.replan;
   const destTxt = $("tripTo").value.trim();
-  if (!replan && !TRIP.dest && !destTxt) { say("Where would you like to go?"); $("tripTo").focus(); return; }
+  if (!replan && !TRIP.dest && !destTxt) { CTX.awaiting = "destination"; say("Where would you like to go?"); $("tripTo").focus(); return; }
   if (TRIP.inflight && !opts.force) return;
   const origin = await resolveOrigin(replan);
   if (!origin) return;
@@ -1089,7 +1168,10 @@ async function planTrip(opts = {}) {
     TRIP.plan = p;
     TRIP.route = { path: p.route.path, speed_kmh: p.route.speed_kmh, source: p.route.source, destination: p.destination };
     TRIP.dest = p.destination;
-    if (!replan || p.route.rerouted) { TRIP.idx = 0; tripDone.setLatLngs([]); }
+    if (!replan || p.route.rerouted || p.route.path_changed) {
+      TRIP.idx = 0; tripDone.setLatLngs([]);
+      if (TRIP.sim) TRIP.simKm = p.route.progress_km || 0;       // the simulated car continues on the new road
+    }
     if (!replan) $("tripTo").value = p.destination.name;
     TRIP.nextId = p.stops.length ? p.stops[0].station.id : null;
     drawPlan(p, !replan);
@@ -1101,7 +1183,11 @@ async function planTrip(opts = {}) {
     } else announceChanges(prevPlan, p, prevNext, opts.reason);
   } catch (err) {
     setApi(!(err.status >= 500 && err.status !== 503), err.message);
-    if (!replan) { $("alert").className = "alert stranded"; $("alert").textContent = "Couldn't plan the trip: " + err.message; say("Sorry, I couldn't plan that trip. " + err.message); }
+    if (!replan) {
+      $("alert").className = "alert stranded"; $("alert").textContent = "Couldn't plan the trip: " + err.message + ". Press 🧭 Plan trip to try again.";
+      say(err.status === 404 ? err.message + " Could you say the place again, with the city?" : "Sorry, I couldn't plan that trip right now (" + err.message + "). Please try again in a moment.");
+      if (err.status === 404) CTX.awaiting = "destination";
+    }
   } finally { TRIP.inflight = false; }
 }
 const nowClock = () => { const t = nowParts(); return `${pad(t.hour)}:${pad(t.minute)}`; };
@@ -1109,6 +1195,7 @@ const nowClock = () => { const t = nowParts(); return `${pad(t.hour)}:${pad(t.mi
 function announceChanges(prev, p, prevNext, reason) {
   const s1 = p.stops[0];
   if (p.route.rerouted) { say(`Re-routing. ${p.route.remaining_km} kilometres to go.`); logLine(nowClock(), "↪︎ Re-routed from your current position"); }
+  else if (p.route.path_changed && p.stops[0]) logLine(nowClock(), `↪︎ Route updated to go via <b>${esc(p.stops[0].station.name)}</b>`);
   if (s1 && s1.station.id !== prevNext) {
     const why = reason ? reason.charAt(0).toUpperCase() + reason.slice(1) + ". " : "";
     const prevName = prev && prev.stops[0] ? prev.stops[0].station.name : null;
@@ -1236,11 +1323,13 @@ function startTripRide(sim) {
   TRIP.active = true; TRIP.sim = sim; TRIP.km = 0; TRIP.last = null; TRIP.lastT = 0; TRIP.offCount = 0; TRIP.lowWarned = false;
   TRIP.lastReplan = TRIP.lastStatus = performance.now();
   trail.setLatLngs([]).addTo(map);
-  setFollow(true); map.setZoom(Math.max(map.getZoom(), 13));
+  setFollow(true);
+  const here = TRIP.last || (TRIP.plan && [TRIP.plan.origin.lat, TRIP.plan.origin.lng]);
+  if (here) map.setView(here, 16, { animate: false }); else map.setZoom(16);
   $("simSpeeds").hidden = !sim;
   if (sim) {
     TRIP.simKm = TRIP.plan.route.progress_km;
-    TRIP.simTimer = setInterval(simStep, 1000);
+    TRIP.simTimer = setInterval(simStep, SIM_TICK);
     say(`Starting a simulated drive to ${TRIP.plan.destination.name}. I'll keep an eye on the chargers.`);
   } else {
     if (!("geolocation" in navigator)) { toast("This browser can't share location: try 🎬 Simulate."); TRIP.active = false; return; }
@@ -1252,6 +1341,7 @@ function startTripRide(sim) {
   renderPlan(TRIP.plan); checkStatus(false);
 }
 function stopTripRide(silent) {
+  S.simAnim = null; S.animMs = null;
   if (TRIP.watch != null) navigator.geolocation.clearWatch(TRIP.watch);
   clearInterval(TRIP.simTimer); TRIP.watch = null; TRIP.simTimer = null;
   const was = TRIP.active; TRIP.active = false; TRIP.sim = false;
@@ -1259,27 +1349,40 @@ function stopTripRide(silent) {
   if (TRIP.plan) renderPlan(TRIP.plan);
   if (was && !silent) say("Ride stopped.");
 }
-// simulated GPS: move along the planned route at its road speeds × the chosen speed-up
+// simulated GPS: move along the planned route (following its road geometry) at its road speeds × the speed-up.
+// Small ticks, and the car glides between them along the path, so it never cuts across the map.
+const SIM_TICK = 200;
+function routeCums() {
+  const path = TRIP.route.path;
+  if (!(TRIP._cums && TRIP._cums.path === path)) { const v = [0]; for (let i = 1; i < path.length; i++) v.push(v[i - 1] + hav(path[i - 1], path[i])); TRIP._cums = { path, v }; }
+  return TRIP._cums.v;
+}
+function pointAtKm(km) {
+  const path = TRIP.route.path, c = routeCums();
+  if (km <= 0) return path[0];
+  if (km >= c[c.length - 1]) return path[path.length - 1];
+  let lo = 0, hi = c.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (c[mid] <= km) lo = mid; else hi = mid; }
+  const d = c[hi] - c[lo], f = d ? (km - c[lo]) / d : 0;
+  return [path[lo][0] + (path[hi][0] - path[lo][0]) * f, path[lo][1] + (path[hi][1] - path[lo][1]) * f];
+}
 function simStep() {
   const r = TRIP.route; if (!r) return;
-  const path = r.path, sp = r.speed_kmh;
-  let kmh = 50, cum = 0, seg = 0;
-  for (seg = 0; seg < path.length - 1; seg++) { const d = hav(path[seg], path[seg + 1]); if (cum + d >= TRIP.simKm) break; cum += d; }
-  if (seg >= path.length - 1) { onTripFix(path[path.length - 1], 0, Date.now()); return; }
-  kmh = Math.min(+$("hwy").value || 999, sp[Math.min(seg, sp.length - 1)] * (sp[Math.min(seg, sp.length - 1)] < 60 ? 0.8 : 1));
-  TRIP.simKm += kmh / 3600 * TRIP.simSpeed;
-  let c2 = 0, k;
-  for (k = 0; k < path.length - 1; k++) {
-    const d = hav(path[k], path[k + 1]);
-    if (c2 + d >= TRIP.simKm) { const f = d ? (TRIP.simKm - c2) / d : 0; onTripFix([path[k][0] + (path[k + 1][0] - path[k][0]) * f, path[k][1] + (path[k + 1][1] - path[k][1]) * f], kmh / 3.6, Date.now(), TRIP.simSpeed); return; }
-    c2 += d;
-  }
-  onTripFix(path[path.length - 1], 0, Date.now(), TRIP.simSpeed);
+  const c = routeCums(), total = c[c.length - 1], sp = r.speed_kmh;
+  let lo = 0, hi = c.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (c[mid] <= TRIP.simKm) lo = mid; else hi = mid; }
+  const segSp = sp[Math.min(lo, sp.length - 1)] || 50;
+  const kmh = Math.min(+$("hwy").value || 999, segSp * (segSp < 60 ? 0.8 : 1));
+  const k0 = TRIP.simKm;
+  TRIP.simKm = Math.min(total, TRIP.simKm + kmh / 3600 * TRIP.simSpeed * SIM_TICK / 1000);
+  const pt = pointAtKm(TRIP.simKm);
+  onTripFix(pt, TRIP.simKm >= total ? 0 : kmh / 3.6, Date.now(), TRIP.simSpeed);
+  S.simAnim = { k0, k1: TRIP.simKm, path: r.path }; S.animMs = SIM_TICK;
 }
 // nearest point of the route to pt, searching forward from the last match (fast for a moving car)
 function projectOnRoute(pt) {
   const path = TRIP.route.path; let best = { d: Infinity, km: 0, i: 0 };
-  const cums = TRIP._cums && TRIP._cums.path === path ? TRIP._cums.v : (() => { const v = [0]; for (let i = 1; i < path.length; i++) v.push(v[i - 1] + hav(path[i - 1], path[i])); TRIP._cums = { path, v }; return v; })();
+  const cums = routeCums();
   const from = Math.max(0, TRIP.idx - 30), to = Math.min(path.length - 1, TRIP.idx + 400);
   for (let i = from; i < to; i++) {
     const a = path[i], b = path[i + 1], kx = 111.32 * Math.cos(a[0] * Math.PI / 180), ky = 110.574;
@@ -1295,7 +1398,7 @@ function onTripFix(pt, speedMs, t, speedup = 1) {
   const v = vehicle();
   if (TRIP.last) {
     const d = hav(TRIP.last, pt);
-    if (d < 0.008 && speedMs !== 0) return;                       // GPS jitter
+    if (d < 0.008 && speedMs !== 0 && !TRIP.sim) return;          // GPS jitter
     const dt = Math.max(0.5, (t - TRIP.lastT) / 1000) * speedup;
     let kmh = speedMs != null && !isNaN(speedMs) && speedMs >= 0 ? speedMs * 3.6 : d / dt * 3600;
     kmh = Math.max(0, Math.min(180, kmh));
@@ -1341,11 +1444,12 @@ function arriveStop(s1) {
     setTimeout(() => {
       if (!TRIP.active) return;
       setTripSoc(s1.charge_to_pct); TRIP.avoid.add(s1.station.id);
-      TRIP.simTimer = setInterval(simStep, 1000);
+      TRIP.simTimer = setInterval(simStep, SIM_TICK);
       planTrip({ replan: true, force: true, reason: "charged, continuing" });
     }, 2500);
   } else {
-    say(`You've reached ${s1.station.name}. After charging, tell me your battery level, for example: battery is 80 percent.`, { force: true });
+    say(`You've reached ${s1.station.name}. After charging, tell me your battery level, for example: 80 percent.`, { force: true });
+    CTX.awaiting = "battery";
     TRIP.avoid.add(s1.station.id);
   }
 }
@@ -1441,49 +1545,116 @@ function bubble(cls, text) {
   while (c.children.length > 12) c.firstChild.remove();
   c.scrollTop = c.scrollHeight; return d;
 }
-const bot = (t) => bubble("bot", t);
+// the latest reply also shows under Plan trip and on the (collapsed) chat banner, so the chat can stay hidden
+function showReply(cls, text) {
+  const r = $("tripReply"); r.hidden = false; r.className = "reply" + (cls === "me" ? " me" : ""); r.textContent = (cls === "me" ? "🗣 " : "") + text;
+  $("chatLast").textContent = text;
+  if ($("chatCard").hidden && cls !== "me") $("chatUnread").hidden = false;
+}
+const bot = (t) => { showReply("bot", t); return bubble("bot", t); };
+function setChat(open) {
+  $("chatCard").hidden = !open; $("chatBanner").setAttribute("aria-expanded", open);
+  if (open) { $("chatUnread").hidden = true; $("convo").scrollTop = $("convo").scrollHeight; }
+}
+$("chatBanner").onclick = () => setChat($("chatCard").hidden);
 
 // ── Voice input (Web Speech API: free in Chrome, Edge, Safari) ───────────────────────────────
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const MIC = { rec: null, on: false, interim: null };
+const MIC = { rec: null, on: false, interim: null, btn: null, retried: false };
+const MIC_BTNS = ["micBtn", "micTrip", "micPlan"];
 if (!SR) {
-  $("micBtn").disabled = true; $("micBtn").title = "Voice input needs Chrome, Edge or Safari";
+  for (const id of MIC_BTNS) { $(id).disabled = true; $(id).title = "Voice input needs Chrome, Edge or Safari"; }
   $("micState").textContent = "Voice input needs Chrome/Edge/Safari: type instead";
 }
-$("micBtn").onclick = () => {
-  if (!SR) return;
-  if (MIC.on) { MIC.rec && MIC.rec.stop(); return; }
+function micUi(on) {
+  for (const id of MIC_BTNS) $(id).classList.toggle("on", on && MIC.btn === id);
+  $("micPlan").textContent = on && MIC.btn === "micPlan" ? "■ Listening…" : "🎤 Speak";
+}
+function listen(btnId) {
+  if (!SR) { toast("Voice input needs Chrome, Edge or Safari: type instead."); return; }
+  if (MIC.on) { try { MIC.rec && MIC.rec.stop(); } catch (_) {} return; }
   if ("speechSynthesis" in window) speechSynthesis.cancel();      // don't listen to ourselves
-  const rec = new SR(); MIC.rec = rec;
-  rec.lang = "en-IN"; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
-  rec.onstart = () => { MIC.on = true; $("micBtn").classList.add("on"); $("micState").textContent = "Listening…"; };
+  const rec = new SR(); MIC.rec = rec; MIC.btn = btnId;
+  rec.lang = "en-IN"; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 3;
+  let heard = false;
+  rec.onstart = () => { MIC.on = true; micUi(true); $("micState").textContent = "Listening…"; showReply("me", "Listening…"); };
   rec.onresult = (e) => {
     let fin = "", tmp = "";
     for (let i = e.resultIndex; i < e.results.length; i++) (e.results[i].isFinal ? (fin += e.results[i][0].transcript) : (tmp += e.results[i][0].transcript));
-    if (tmp) { if (!MIC.interim) MIC.interim = bubble("me interim", tmp); else MIC.interim.textContent = tmp; }
-    if (fin) { if (MIC.interim) { MIC.interim.remove(); MIC.interim = null; } handleUtterance(fin.trim()); }
+    if (tmp) { showReply("me", tmp + "…"); if (!MIC.interim) MIC.interim = bubble("me interim", tmp); else MIC.interim.textContent = tmp; }
+    if (fin) { heard = true; if (MIC.interim) { MIC.interim.remove(); MIC.interim = null; } handleUtterance(fin.trim()); }
   };
   rec.onerror = (e) => {
-    $("micState").textContent = e.error === "not-allowed" ? "Microphone blocked: allow it in the browser" : e.error === "no-speech" ? "Didn't hear anything" : "Voice error: " + e.error;
+    const msg = e.error === "not-allowed" || e.error === "service-not-allowed" ? "Microphone blocked: allow it in the browser's site settings"
+      : e.error === "no-speech" ? "I didn't hear anything. Tap 🎤 and try again."
+      : e.error === "network" ? "Voice recognition needs an internet connection. Try again, or type."
+      : e.error === "aborted" ? "" : "Voice error (" + e.error + "): try again, or type.";
+    $("micState").textContent = msg || "Tap 🎤 and speak, or type";
+    if (msg) showReply("bot", msg);
   };
-  rec.onend = () => { MIC.on = false; $("micBtn").classList.remove("on"); if ($("micState").textContent === "Listening…") $("micState").textContent = "Tap 🎤 and speak, or type"; if (MIC.interim) { MIC.interim.remove(); MIC.interim = null; } };
-  try { rec.start(); } catch (_) {}
-};
+  rec.onend = () => {
+    MIC.on = false; micUi(false);
+    if ($("micState").textContent === "Listening…") $("micState").textContent = "Tap 🎤 and speak, or type";
+    if (MIC.interim) { MIC.interim.remove(); MIC.interim = null; }
+    if (!heard && $("tripReply").textContent === "🗣 Listening…") $("tripReply").hidden = true;
+  };
+  try { rec.start(); } catch (_) { MIC.on = false; micUi(false); toast("Microphone is busy: try again."); }
+}
+for (const id of MIC_BTNS) $(id).onclick = () => listen(id);
 $("askGo").onclick = () => { const t = $("askInput").value.trim(); if (t) { $("askInput").value = ""; handleUtterance(t); } };
 $("askInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("askGo").onclick(); });
 $("examples").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) handleUtterance(b.textContent); });
 
 // intent parser (server) → update settings → act
+const CTX = { awaiting: null, pending: null };
+function cancelEverything() {
+  stopTripRide(true); stopLive(); S.playing = false; updatePlay();
+  clearTimeout(TRIP.planTimer); TRIP.gen++;                 // drop any plan still loading
+  TRIP.plan = null; TRIP.route = null; TRIP.dest = null; TRIP.nextId = null; TRIP.avoid.clear(); TRIP.inflight = false;
+  TRIP.idx = 0; TRIP.progress = 0; TRIP.statusById = {};
+  $("tripTo").value = ""; $("toSugg").hidden = true; $("planCard").hidden = true;
+  tripLine.setLatLngs([]); tripDone.setLatLngs([]); trail.setLatLngs([]);
+  if (destMarker) { destMarker.remove(); destMarker = null; }
+  while (stopMarkers.length) stopMarkers.pop().remove();
+  $("alert").className = "alert ok"; $("alert").textContent = "Cancelled. Say or type where you're going.";
+  tripDash();
+}
 async function handleUtterance(text) {
-  bubble("me", text);
+  bubble("me", text); showReply("me", text);
+  const context = { awaiting: CTX.awaiting || "", has_plan: !!TRIP.plan, trip_active: !!TRIP.active, mode: S.mode,
+    destination: TRIP.plan ? TRIP.plan.destination.name : "" };
   let r;
-  try { r = await api("/api/intent", { text }); } catch (err) { say("Sorry, I couldn't process that: " + err.message); return; }
+  try { r = await api("/api/intent", { text, context }, { timeout: 12000 }); }
+  catch (err) { say("Sorry, I couldn't process that just now. Could you say it again?"); return; }
+  let I0 = new Set(r.intents);
+  // a yes / no to "did you mean…?"
+  if (CTX.awaiting === "confirm" && CTX.pending && (I0.has("confirm") || I0.has("deny"))) {
+    const pend = CTX.pending; CTX.awaiting = null; CTX.pending = null;
+    if (I0.has("deny")) { CTX.awaiting = "destination"; say("OK. Where would you like to go?"); return; }
+    r = pend; I0 = new Set(r.intents);
+  } else if (CTX.awaiting === "confirm" && !I0.has("plan_trip")) { CTX.pending = null; }
+  const answeredBattery = CTX.awaiting === "battery" && r.slots.battery_pct != null;
+  if (!I0.has("unknown")) CTX.awaiting = null;
+  if (I0.has("cancel")) {
+    cancelEverything(); CTX.awaiting = "destination";
+    say("OK, I've cancelled everything. Where would you like to go?", { force: true }); return;
+  }
+  if (I0.has("smalltalk") && r.intents.length === 1) {
+    say(/thank|shukriya|dhanyavaad/i.test(text) ? "You're welcome! Drive safe." : "Hi! Tell me where you're going and your battery level."); return;
+  }
+  if ((I0.has("confirm") || I0.has("deny")) && r.intents.length === 1) { say("OK."); return; }
+  if (I0.has("unknown")) { say(r.reply || "Sorry, I couldn't fully understand that. Could you say it again?"); return; }
+  // a low-confidence place guess: confirm before planning (it may have been a command we didn't catch)
+  if (I0.has("plan_trip") && r.confidence < 0.5) {
+    CTX.awaiting = "confirm"; CTX.pending = { ...r, confidence: 0.9 };
+    say(`Did you mean a trip to ${r.slots.destination}? Say yes or no.`); return;
+  }
   const sl = r.slots, done = [];
   if (sl.vehicle_id) { $("vehicle").value = sl.vehicle_id; try { localStorage.setItem("cw-vehicle", sl.vehicle_id); } catch (_) {} done.push(`car set to ${vehicle().name}`); }
   if (sl.battery_pct != null) {
     setTripSoc(sl.battery_pct); LIVE.soc = sl.battery_pct; $("liveSoc").value = sl.battery_pct; $("liveSocVal").textContent = sl.battery_pct + "%";
     $("soc").value = Math.max(5, sl.battery_pct); $("socVal").textContent = $("soc").value + "%";
-    TRIP.lowWarned = false; done.push(`battery set to ${sl.battery_pct} percent`);
+    TRIP.lowWarned = false; done.push(`battery set to ${sl.battery_pct} percent${answeredBattery ? ", thanks" : ""}`);
   }
   if (sl.reserve_pct != null) { $("reserve").value = Math.max(5, Math.min(30, sl.reserve_pct)); $("reserveVal").textContent = $("reserve").value + "%"; $("reserveMark").style.left = $("reserve").value + "%"; done.push(`reserve ${$("reserve").value} percent`); }
   if (sl.target_pct != null) { $("target").value = Math.max(50, Math.min(100, Math.round(sl.target_pct / 5) * 5)); $("targetVal").textContent = $("target").value + "%"; done.push(`charge up to ${$("target").value} percent`); }
@@ -1509,9 +1680,9 @@ async function handleUtterance(text) {
     return;
   }
   if (I.has("report_issue")) { reportIssue(TRIP.nextId, "you reported a problem"); return; }
-  if (I.has("start_ride")) { startTripRide(false); return; }
-  if (I.has("simulate_ride")) { startTripRide(true); return; }
-  if (I.has("stop_ride")) { stopTripRide(); stopLive(); S.playing = false; updatePlay(); return; }
+  if (I.has("start_ride")) { if (!TRIP.plan) { CTX.awaiting = "destination"; say("Where are you going? Tell me the destination first."); return; } startTripRide(false); return; }
+  if (I.has("simulate_ride")) { if (!TRIP.plan) { CTX.awaiting = "destination"; say("Tell me a destination first, then I can simulate the drive."); return; } startTripRide(true); return; }
+  if (I.has("stop_ride")) { const was = TRIP.active || LIVE.watch != null || S.playing; stopTripRide(true); stopLive(); S.playing = false; updatePlay(); say(was ? "Ride stopped. Your trip plan is still here: say cancel everything to clear it." : "Nothing is running right now."); return; }
   if (I.has("repeat")) { const t = VOICE.lastSaid; if (t) { VOICE.lastAt = 0; say(t, { force: true }); } else say("Nothing to repeat yet."); return; }
   if (I.has("help")) { say("You can say: take me to a place with your battery level, find the nearest charger, set reserve to 15 percent, prefer cheapest, switch to Nexon, start the ride, the charger is not working, how much battery do I have, or mute."); return; }
   const answers = [];
@@ -1521,7 +1692,7 @@ async function handleUtterance(text) {
   if (I.has("ask_eta")) answers.push(TRIP.plan ? `Estimated arrival at ${TRIP.plan.destination.name} is ${TRIP.plan.arrival.clock}, with about ${Math.round(TRIP.plan.arrival.pct)} percent battery.` : "There's no trip planned yet. Tell me where you're going.");
   if (I.has("ask_next_stop")) { const s1 = TRIP.plan && TRIP.plan.stops[0]; answers.push(s1 ? `Next charging stop: ${s1.station.name}, at kilometre ${Math.round(s1.along_km)}. Charge to ${s1.charge_to_pct} percent.` : TRIP.plan ? "No charging stop is needed on this trip." : "There's no trip planned yet."); }
   if (done.length) answers.unshift("OK: " + done.join(", ") + ".");
-  if (!answers.length) { say("Sorry, I didn't get that. Try: take me to Connaught Place, I have 40 percent battery."); return; }
+  if (!answers.length) { say("Sorry, I couldn't fully understand that. Could you say it again? For example: take me to Connaught Place, I have 40 percent battery."); return; }
   say(answers.join(" "));
   if (done.length) {
     if (S.mode === "trip" && TRIP.plan) planTrip({ replan: TRIP.active, reason: done.join(", ") });
@@ -1530,6 +1701,18 @@ async function handleUtterance(text) {
     else refresh();
   }
 }
+
+// ── Floating live dashboard: top-right of the map on a laptop; on a phone it docks at the top of the map and
+// slides down to stay pinned at the top of the screen when you scroll the panel below.
+$("dashMin").onclick = () => { const m = $("dash").classList.toggle("min"); $("dashMin").textContent = m ? "+" : "–"; };
+function dashStick() {
+  if (!$("dash")) return;
+  const mobile = window.matchMedia("(max-width:860px)").matches;
+  const r = $("mapwrap").getBoundingClientRect();
+  $("dash").classList.toggle("stuck", mobile && r.top < -40);
+}
+window.addEventListener("scroll", dashStick, { passive: true });
+window.addEventListener("resize", dashStick);
 
 // ── Onboarding: four "Continue" steps ───────────────────────────────────
 const OB = { step: 0, vehicle: "mg-zs-ev", soc: 35, mode: "trip", route: "mysuru-highway" };

@@ -48,7 +48,7 @@ from chargewise.trip import DISCLAIMERS, TripRequest, plan
 ROOT = Path(__file__).parent
 STARTED = time.time()
 
-app = FastAPI(title="Chargewise", version="3.0.0",
+app = FastAPI(title="Chargewise", version="3.1.0",
               description="EV trip assistant: destination routing, charging stops along the route, voice control "
                           "and live re-planning. Battery levels and charger availability are estimates.")
 app.add_middleware(GZipMiddleware, minimum_size=1000)
@@ -144,16 +144,20 @@ def model_metrics():
 # ── Trip assistant ──────────────────────────────────────────────────────────
 class IntentIn(BaseModel):
     text: str = Field(min_length=1, max_length=500)
+    context: Optional[Dict] = Field(None, description='app state: {"awaiting": "battery"|"destination"|"confirm", '
+                                                       '"has_plan": bool, "trip_active": bool, "destination": str}')
 
 
 @app.post("/api/intent")
 def parse_intent(body: IntentIn):
     """Rule-based (free, offline) understanding of what the driver said; an optional AI model (Gemini free tier
     or any OpenAI-compatible API, see chargewise/llm.py) only for sentences the rules don't understand."""
-    r = intent.parse(body.text)
+    ctx = {k: v for k, v in (body.context or {}).items()
+           if k in ("awaiting", "has_plan", "trip_active", "destination", "mode") and isinstance(v, (str, bool))}
+    r = intent.parse(body.text, ctx)
     r["understood_by"] = "rules"
     if llm.enabled() and _needs_ai(r):
-        ai = llm.parse(body.text)
+        ai = llm.parse(body.text, ctx)
         if ai:
             guessed = r["confidence"] < 0.5
             rule_slots = {} if guessed else r["slots"]
@@ -162,7 +166,16 @@ def parse_intent(body: IntentIn):
             slots = {**ai["slots"], **rule_slots}
             intents = list(dict.fromkeys(rule_intents + ai["intents"])) or ["unknown"]
             r.update(intents=intents, slots=slots, confidence=0.75, understood_by="ai" if not rule_intents else "rules+ai")
+        elif r["confidence"] < 0.5 and not _short_place(r):
+            # the rules only guessed and the AI didn't back the guess: ask again rather than act on it
+            r.update(intents=["unknown"], slots={}, confidence=0.2)
+    if r["intents"] == ["unknown"]:
+        r["reply"] = "Sorry, I couldn't fully understand that. Could you say it again?"
     return r
+
+
+def _short_place(r: Dict) -> bool:
+    return len(r["normalized"].split()) <= 3
 
 
 _PLACE_HINT = re.compile(r"\b(to|towards|before|till|until|reach|reaching|for|near|jana|jaana|pahunch\w*)\b", re.I)
