@@ -235,7 +235,15 @@ select{max-width:100%;text-overflow:ellipsis}
   .dash .gauges{grid-template-columns:repeat(3,1fr)}
   .dash.stuck{position:fixed;top:0;left:0;right:0;border-radius:0 0 14px 14px;animation:slidein .3s ease}
   .dash.stuck .dash-range,.dash.stuck .dash-sub:last-child{display:none}
+  .leaflet-top.leaflet-left{top:auto;bottom:80px;left:auto;right:0}
+  .leaflet-top.leaflet-left .leaflet-control{margin:0 10px 0 0}
+  .follow{right:64px}
   @keyframes slidein{from{transform:translateY(-100%)}to{transform:translateY(0)}}
+}
+/* touch screens: the map is too short for dashboard + legend + buttons, and pinch / double-tap zoom works */
+@media (max-width:860px) and (pointer:coarse){
+  .leaflet-control-zoom{display:none}
+  .follow{right:12px}
 }
 </style>
 </head>
