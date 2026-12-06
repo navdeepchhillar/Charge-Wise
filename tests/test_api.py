@@ -149,3 +149,8 @@ def test_llm_skips_retired_or_blocked_groq_models_then_gemini(monkeypatch):
     monkeypatch.setattr(llm, "_gemini", lambda *a: "From Gemini.")
     assert llm._reply_text("p") == "From Gemini." and tried == ["a", "b"] and llm._bad_models == {"a", "b"}
     llm._bad_models.clear()
+
+
+def test_ai_slot_without_intent_still_applies():
+    from chargewise import llm
+    assert llm.validate({"intents": [], "slots": {"battery_pct": 25}}) == {"intents": ["set_battery"], "slots": {"battery_pct": 25.0}}
