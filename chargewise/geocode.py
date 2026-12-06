@@ -134,9 +134,33 @@ def _order(results: List[Dict], near: Optional[Tuple[float, float]], query: str)
         r["city_ok"] = not city or city in (r.get("address", "") + " " + r.get("name", "")).lower()
     # words the user said matter most (in the place's own name above all: "Phoenix Marketcity" is the mall,
     # not a shop inside it); then relevance; a far-away namesake loses to a nearby one
-    uniq.sort(key=lambda r: -(2.0 * r["match"] + 1.5 * r["name_match"] + r["importance"] + (0 if r["city_ok"] else -2.0) +
+    airport_q = bool(re.search(r"\b(airport|terminal|aerodrome)\b", query.lower()))
+    for r in uniq:      # "airport" means the airport itself, not the airport bus stop or bus depot
+        r["_air"] = (1.5 + (0.8 if "international" in r.get("name", "").lower() else 0)) \
+            if airport_q and r.get("type") in ("aerodrome", "terminal", "airport") else 0.0
+    uniq.sort(key=lambda r: -(2.0 * r["match"] + 1.5 * r["name_match"] + r["importance"] + r["_air"] + (0 if r["city_ok"] else -2.0) +
                               (0.6 / (1 + (r["distance_km"] or 0) / 60) if near else 0)))
+    for r in uniq:
+        r.pop("_air", None)
     return uniq
+
+
+def _to_terminal(r: Dict, country: Optional[str]) -> Dict:
+    """An airport's map point is the middle of the airfield (runways), so a car route would end on the airside.
+    Drive to the passenger terminal instead (the nearest one in OpenStreetMap, within ~5 km)."""
+    if r.get("type") not in ("aerodrome", "airport"):
+        return r
+    try:
+        terms = [t for t in _nominatim("terminal", (r["lat"], r["lng"]), country, box_deg=0.05)
+                 if t.get("type") in ("terminal", "aerodrome", "building") and "terminal" in t["name"].lower()]
+        terms += [t for t in _nominatim(f"{r['name']} departures", (r["lat"], r["lng"]), country, box_deg=0.05)
+                  if haversine_km((t["lat"], t["lng"]), (r["lat"], r["lng"])) < 6]
+    except net.UpstreamError:
+        return r
+    if not terms:
+        return r
+    t = max(terms, key=lambda t: (t.get("importance") or 0) + (0.5 if re.search(r"\b(1|3|t1|t3)\b", t["name"].lower()) else 0))
+    return dict(r, lat=t["lat"], lng=t["lng"], address=f"{t['name']}, {r['address']}", terminal=t["name"])
 
 
 CITIES = {"delhi", "new delhi", "mumbai", "bengaluru", "chennai", "kolkata", "hyderabad", "pune", "gurugram", "noida",
@@ -188,9 +212,17 @@ def geocode(query: str, near: Optional[Tuple[float, float]] = None, country: Opt
         inside = _in_city(query, city, country)
         if inside:
             found = inside + found; answered = True
+    if near and re.search(r"\b(airport|aerodrome)\b", query.lower()) and not any(r.get("type") == "aerodrome" for r in found):
+        try:        # "take me to the airport": the nearest real airport, not a bus stop called "Airport"
+            air = [r for r in _nominatim(query, near, country, box_deg=0.6) if r.get("type") == "aerodrome"]
+            found = air + found; answered = answered or bool(air)
+        except net.UpstreamError:
+            pass
     if not answered:
         raise net.UpstreamError("geocoder", "; ".join(dict.fromkeys(errors)))
     ordered = _order(found, near, query)[:5]
+    if ordered:
+        ordered[0] = _to_terminal(ordered[0], country)
     note = None
     if ordered and ordered[0]["match"] < 0.99:
         note = (f"Couldn't find exactly \"{query}\" in OpenStreetMap; using {ordered[0]['name']} "

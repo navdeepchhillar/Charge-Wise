@@ -396,7 +396,7 @@ def test_api_status():
 
 def test_tight_arrival_without_a_stop_is_flagged(offline_trip):
     need = trip.plan(_req(soc=95))["energy"]["kwh_needed"] / data.VEHICLES["nexon-ev"]["battery_kwh"] * 100
-    p = trip.plan(_req(soc=round(need + 12, 1)))          # arrives ~12%: above the 10% reserve but tight
+    p = trip.plan(_req(soc=round(need + 12, 1), charge_below_pct=0))   # arrives ~12%: above the 10% reserve but tight
     assert not p["stops"] and p["alert"]["level"] == "plan" and "Tight" in p["alert"]["message"]
     assert "tight" in p["speech"]
 
@@ -553,3 +553,25 @@ def test_city_named_in_query_is_detected():
     from chargewise import geocode
     assert geocode._city_in("Phoenix Marketcity Bangalore") == "bengaluru"
     assert geocode._city_in("Cyber Hub") is None
+
+
+def test_stop_added_when_battery_would_drop_below_charge_threshold(offline_trip):
+    need = trip.plan(_req(soc=95))["energy"]["kwh_needed"] / data.VEHICLES["nexon-ev"]["battery_kwh"] * 100
+    p = trip.plan(_req(soc=round(need + 15, 1)))           # ~15% on arrival: below the 20% "charge below" level
+    assert p["stops"]
+
+
+def test_driver_can_ask_for_a_charger_on_the_way(offline_trip):
+    assert not trip.plan(_req(soc=95))["stops"]
+    assert trip.plan(_req(soc=95, want_stop=True))["stops"]
+
+
+def test_airport_routes_to_the_terminal_not_the_runway(monkeypatch):
+    from chargewise import geocode
+    air = dict(name="Indira Gandhi International Airport", address="IGI Airport, Delhi", lat=28.5554, lng=77.0848,
+               type="aerodrome", importance=0.6, source="t", stale=False)
+    t3 = dict(air, name="Terminal 3", type="terminal", lat=28.5512, lng=77.0812, importance=0.3)
+    monkeypatch.setattr(geocode, "_nominatim", lambda q, near, country, box_deg=0: [t3] if box_deg else [air])
+    monkeypatch.setattr(geocode, "_photon", lambda q, near, country=None: [])
+    r = geocode.geocode("Delhi airport")["results"][0]
+    assert (r["lat"], r["lng"]) == (28.5512, 77.0812) and r["terminal"] == "Terminal 3"

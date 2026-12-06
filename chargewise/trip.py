@@ -73,7 +73,9 @@ class TripRequest(BaseModel):
     hour: int = Field(12, ge=0, le=23)
     minute: int = Field(0, ge=0, le=59)
     day: int = Field(2, ge=0, le=6)
-    corridor_km: float = Field(20, ge=1, le=25)
+    corridor_km: float = Field(20, ge=1, le=50)
+    charge_below_pct: float = Field(20, ge=0, le=60, description="plan a charging stop if the battery would drop below this")
+    want_stop: bool = Field(False, description="the driver asked for a charger on the way, even if not needed")
     route: Optional[RouteIn] = None
     stations: Optional[List[StationIn]] = Field(None, max_length=3000)
     stations_label: str = Field("provided", max_length=80)
@@ -141,7 +143,16 @@ def _station_dicts(req: TripRequest, line: Polyline, warnings: List[str]) -> Tup
     """(stations near the route, label, browser fallback for Overpass or None)."""
     if req.stations is not None:
         return [s.model_dump() for s in req.stations], req.stations_label, None
-    found, used, errors = corridor_stations(line.points, req.corridor_km)
+    radius = req.corridor_km
+    found, used, errors = corridor_stations(line.points, radius)
+    for wider in (35.0, 50.0):            # nothing near the route: widen the search circle
+        if found or errors or wider <= radius:
+            continue
+        radius = wider
+        found, used, errors = corridor_stations(line.points, radius)
+        if found:
+            warnings.append(f"No chargers close to the route: searched up to {radius:.0f} km away.")
+    req.corridor_km = radius
     fallback = None
     if errors:
         warnings.append("Some station data couldn't be loaded (" + "; ".join(errors)[:200] + ").")
@@ -187,7 +198,7 @@ def plan(req: TripRequest) -> Dict:
 
     # 2. route (reuse the one the browser already has unless we're off it)
     rerouted, progress = False, 0.0
-    route_src = None
+    route_src, steps = None, None          # steps: turn-by-turn, only sent when the route is (re)fetched
     if req.route is not None:
         line = Polyline(req.route.path)
         along, lateral = line.project(here, req.route.progress_km)
@@ -201,6 +212,7 @@ def plan(req: TripRequest) -> Dict:
         r, w = drive_route(here, dest_pt)
         warnings += [w] if w else []
         path, speeds, route_src = r["points"], r["speed_kmh"], r["source"]
+        steps = r.get("steps") or []
     prof = Profile(path, speeds, req.vehicle_id, req.ac, req.highway_kmh)
     remaining_km = max(0.0, prof.length - progress)
     remaining_min = prof.min_between(progress, prof.length)
@@ -280,7 +292,8 @@ def plan(req: TripRequest) -> Dict:
         ranked = leg_rank(cur_km, cur_soc, clock, req.sticky_next_id if leg == 0 else None)
         if leg == 0:
             first_ranked = ranked
-        if cur_soc - need >= req.reserve_pct:
+        threshold = max(req.reserve_pct, req.charge_below_pct)
+        if cur_soc - need >= threshold and not (req.want_stop and leg == 0 and not stops):
             clock += prof.min_between(cur_km, prof.length)
             break
         if leg == MAX_STOPS:
@@ -407,7 +420,7 @@ def plan(req: TripRequest) -> Dict:
         "route": {"path": [[round(a, 5), round(b, 5)] for a, b in path], "speed_kmh": speeds, "source": route_src,
                   "distance_km": round(prof.length, 1), "progress_km": round(progress, 2),
                   "remaining_km": round(remaining_km, 1), "remaining_min": round(remaining_min), "rerouted": rerouted,
-                  "destination": dest},
+                  "destination": dest, **({"steps": steps} if steps is not None else {})},
         "energy": {"soc_now": req.soc, "soc_is_estimate": True, "wh_per_km_avg": round(avg_whkm),
                    "kwh_needed": round(need_kwh, 1), "arrival_pct_without_charging": round(arrival_no_charge, 1),
                    "range_km": round(range_km), "ac": req.ac, "highway_kmh": req.highway_kmh,
@@ -415,7 +428,7 @@ def plan(req: TripRequest) -> Dict:
         "stops": stops,
         "arrival": {"pct": round(final_pct, 1), "clock": eta_txt, "total_min": round(total_min),
                     "charging_min": round(charging_min), "cost_inr": round(total_cost)},
-        "corridor": {"count": len(stations), "source": label, "stations": corridor, "complete": data_complete},
+        "corridor": {"radius_km": req.corridor_km, "count": len(stations), "source": label, "stations": corridor, "complete": data_complete},
         "warnings": list(dict.fromkeys(w for w in warnings if w)), "disclaimers": DISCLAIMERS,
         "google_maps_url": _gmaps(here, dest_pt, [(s["station"]["lat"], s["station"]["lng"]) for s in stops]),
     }
@@ -454,7 +467,8 @@ def _route_via_stops(out: Dict, prof: "Profile", here, dest_pt, req: TripRequest
     rt = out["route"]
     rt.update(path=[[round(a, 5), round(b, 5)] for a, b in r["points"]], speed_kmh=r["speed_kmh"],
               distance_km=round(p2.length, 1), progress_km=0.0, remaining_km=round(p2.length, 1),
-              remaining_min=round(p2.min_between(0, p2.length)), path_changed=True, via_stops=True)
+              remaining_min=round(p2.min_between(0, p2.length)), path_changed=True, via_stops=True,
+              steps=r.get("steps") or [])
     if w:
         out["warnings"].append(w)
 
