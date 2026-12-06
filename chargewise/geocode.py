@@ -156,7 +156,13 @@ def _to_terminal(r: Dict, country: Optional[str]) -> Dict:
         terms += [t for t in _nominatim(f"{r['name']} departures", (r["lat"], r["lng"]), country, box_deg=0.05)
                   if haversine_km((t["lat"], t["lng"]), (r["lat"], r["lng"])) < 6]
     except net.UpstreamError:
-        return r
+        terms = []
+    if not terms:       # Nominatim busy (1 request a second): ask Photon instead
+        try:
+            terms = [t for t in _photon(f"{r['name']} terminal", (r["lat"], r["lng"]), country)
+                     if "terminal" in t["name"].lower() and not re.search(r"bus|shuttle|cargo|gate|pillar", t["name"].lower()) and haversine_km((t["lat"], t["lng"]), (r["lat"], r["lng"])) < 6]
+        except net.UpstreamError:
+            return r
     if not terms:
         return r
     t = max(terms, key=lambda t: (t.get("importance") or 0) + (0.5 if re.search(r"\b(1|3|t1|t3)\b", t["name"].lower()) else 0))
