@@ -538,7 +538,18 @@ def test_geocode_ranks_the_named_place_over_a_shop_inside_it_and_dedupes(monkeyp
     shop = {"name": "Starbucks", "address": "Starbucks, Phoenix Marketcity, Whitefield Road, Bengaluru", "lat": 12.997, "lng": 77.696,
             "type": "cafe", "importance": 0.5, "source": "Nominatim (OpenStreetMap)", "stale": False}
     mall = dict(shop, name="Phoenix Marketcity", address="Phoenix Marketcity, Whitefield Road, Bengaluru", lat=12.9975, type="mall", importance=0.3)
-    monkeypatch.setattr(geocode, "_nominatim", lambda q, near, country: [shop, mall, dict(mall, lat=12.9976)])
+    monkeypatch.setattr(geocode, "_nominatim", lambda q, near, country, box_deg=0: [shop, mall, dict(mall, lat=12.9976)])
     monkeypatch.setattr(geocode, "_photon", lambda q, near, country=None: [])
     res = geocode.geocode("Phoenix Marketcity Bangalore")["results"]
     assert res[0]["name"] == "Phoenix Marketcity" and len(res) == 2
+
+
+def test_joined_words_match_spaced_names():
+    from chargewise import geocode
+    assert geocode._tokens("Phoenix Marketcity") == geocode._tokens("Phoenix Market City")
+
+
+def test_city_named_in_query_is_detected():
+    from chargewise import geocode
+    assert geocode._city_in("Phoenix Marketcity Bangalore") == "bengaluru"
+    assert geocode._city_in("Cyber Hub") is None
