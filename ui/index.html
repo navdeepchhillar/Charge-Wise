@@ -248,7 +248,7 @@ select{max-width:100%;text-overflow:ellipsis}
 <main>
   <aside>
     <button class="chat-banner" id="chatBanner" aria-expanded="false" aria-controls="chatCard">
-      <span>💬 Assistant chat <small id="chatLast">Say or type a command · 🎤 is next to Plan trip</small></span>
+      <span>💬 Assistant chat <small id="chatLast">Tap 🗣 Talk to Volt (next to Plan trip) for a hands-free voice chat</small></span>
       <i class="unread" id="chatUnread" hidden></i><b id="chatChevron">▾</b>
     </button>
     <section class="card assistant" aria-label="Voice assistant" id="chatCard" hidden>
@@ -340,7 +340,8 @@ select{max-width:100%;text-overflow:ellipsis}
       </div>
       <div id="tripControls" hidden>
         <div class="controls"><button class="btn primary" id="planBtn">🧭 Plan trip</button>
-          <button class="btn mic-btn" id="micPlan" title="Speak instead of typing" aria-label="Speak a command">🎤 Speak</button></div>
+          <button class="btn mic-btn" id="micPlan" title="Speak instead of typing" aria-label="Speak a command">🎤 Speak</button>
+          <button class="btn mic-btn" id="convPlan" title="Hands-free two-way voice chat: you speak, Volt answers by voice" aria-label="Talk to Volt" aria-pressed="false">🗣 Talk to Volt</button></div>
         <div class="reply" id="tripReply" hidden></div>
         <p class="muted small">Route: OSRM · places: OpenStreetMap (Nominatim/Photon) · chargers along the route: OpenStreetMap (+ Open Charge Map with a free key). All free.</p>
       </div>
@@ -1683,6 +1684,7 @@ function convOn() {
   if (MIC.on) { try { MIC.rec.stop(); } catch (_) {} }
   Object.assign(CONV, { on: true, empty: 0, blocked: false, busy: false });
   $("convBtn").classList.add("on"); $("convBtn").setAttribute("aria-pressed", "true");
+  $("convPlan").classList.add("on"); $("convPlan").textContent = "■ End Volt chat";
   setChat(true); convWakeLock(true);
   if (!VOICE.on) setVoice(true, false);           // a voice conversation answers by voice (switch off any time)
   if (convMicOn() && navigator.mediaDevices) {     // ask for the mic now, inside the tap (iOS / Android need the gesture)
@@ -1701,8 +1703,10 @@ function convOff() {
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   convWakeLock(false); convSet("idle");
   $("convBtn").classList.remove("on"); $("convBtn").setAttribute("aria-pressed", "false");
+  $("convPlan").classList.remove("on"); $("convPlan").textContent = "🗣 Talk to Volt";
 }
 $("convBtn").onclick = () => (CONV.on ? convOff() : convOn());
+$("convPlan").onclick = () => $("convBtn").click();
 $("convState").onclick = () => { if (CONV.state === "speaking") convInterrupt(); else if (CONV.state === "sleeping") convWake(""); };
 $("convMic").onchange = () => {
   if (!CONV.on) return;
