@@ -31,9 +31,9 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
-from chargewise import data, energy, geocode, intent, llm, net, status
+from chargewise import data, energy, geocode, intent, llm, net, status, tts
 from typing import Dict, List, Optional
 
 from pydantic import BaseModel, Field
@@ -64,7 +64,7 @@ def health():
     return {"status": "ok", "model_version": model_version(), "stations": len(data.stations()),
             "routes": len(data.ROUTES), "vehicles": len(data.VEHICLES), "uptime_s": round(time.time() - STARTED, 1),
             "data": "synthetic", "real_stations": ocm_enabled(), "version": app.version,
-            "upstreams": net.status(), "disclaimers": DISCLAIMERS, "ai_fallback": llm.enabled()}
+            "upstreams": net.status(), "disclaimers": DISCLAIMERS, "ai_fallback": llm.enabled(), "voice": {"server": tts.enabled(), "last_error": tts.last_error}}
 
 
 @app.get("/api/vehicles")
@@ -204,6 +204,19 @@ def chat(body: ChatIn):
     if reply:
         return {"reply": reply, "source": "ai"}
     return {"reply": body.applied or "Sorry, I didn't catch that. Could you say it again?", "source": "rules"}
+
+
+class TtsIn(BaseModel):
+    text: str = Field(min_length=1, max_length=600)
+
+
+@app.post("/api/tts")
+def text_to_speech(body: TtsIn):
+    """Volt's voice as WAV (free Groq / Gemini TTS). 503 = no voice available: the page uses the browser's voice."""
+    audio = tts.speak(body.text)
+    if not audio:
+        raise HTTPException(503, "server voice unavailable")
+    return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/geocode")
