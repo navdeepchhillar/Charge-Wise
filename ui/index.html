@@ -1517,15 +1517,36 @@ function pickVoice() {
   return vs.find((v) => v.lang === "en-IN") || vs.find((v) => /^en[-_]GB/.test(v.lang)) || vs.find((v) => /^en/.test(v.lang)) || null;
 }
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => (VOICE.voice = pickVoice());
+// Phones: speaking right after cancel() or right after the mic closes is often silently dropped (Android Chrome)
+// or played through the quiet call earpiece (iPhone), so wait a moment for the audio to switch back to the speaker.
+const TTS_PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 function speakNow(text) {
-  if (!("speechSynthesis" in window)) return;
+  if (!("speechSynthesis" in window)) { ttsProblem("This browser can't speak. Replies are shown as text."); return; }
+  const busy = speechSynthesis.speaking || speechSynthesis.pending;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   VOICE.voice = VOICE.voice || pickVoice();
-  if (VOICE.voice) u.voice = VOICE.voice;
-  u.lang = (VOICE.voice && VOICE.voice.lang) || "en-IN"; u.rate = 1.0;
+  if (VOICE.voice) { u.voice = VOICE.voice; u.lang = VOICE.voice.lang; } else u.lang = "en-US";   // a language the phone surely has
+  u.rate = 1.0; u.volume = 1;
+  let started = false;
+  u.addEventListener("start", () => { started = true; VOICE.worked = true; });
   if (CONV.on) convSpeaking(u, text);              // conversation mode: pause the recognizer while Volt talks
-  speechSynthesis.speak(u);
+  const go = () => {
+    speechSynthesis.resume(); speechSynthesis.speak(u);
+    // Chrome stops long speech after ~15 s unless nudged; and tell the user once if nothing plays at all
+    const keep = setInterval(() => { if (!speechSynthesis.speaking) clearInterval(keep); else if (!TTS_PHONE) { speechSynthesis.pause(); speechSynthesis.resume(); } }, 10000);
+    setTimeout(() => { if (!started && !VOICE.worked && !speechSynthesis.speaking) ttsProblem(TTS_PHONE && /iPhone|iPad/i.test(navigator.userAgent)
+      ? "I can't play my voice. Turn off Silent mode (the switch on the side of the iPhone) and turn the volume up."
+      : "I can't play my voice. Turn the media volume up, and check Settings → Text-to-speech output on your phone."); }, 4000);
+  };
+  if (TTS_PHONE) setTimeout(go, 350); else if (busy) setTimeout(go, 60); else go();
+}
+function ttsProblem(msg) { if (VOICE.warned) return; VOICE.warned = true; bot(msg); toast(msg); }
+// iPhone / Safari only speak after speech was started inside a tap: call this from every voice button tap
+function ttsUnlock() {
+  if (!("speechSynthesis" in window) || VOICE.unlocked) return;
+  VOICE.unlocked = true;
+  const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u);
 }
 // say = show in the conversation + speak it if voice responses are on (no repeats within 20 s)
 function say(text, opts = {}) {
@@ -1570,6 +1591,8 @@ function micUi(on) {
   $("micPlan").textContent = on && MIC.btn === "micPlan" ? "■ Listening…" : "🎤 Speak";
 }
 function listen(btnId) {
+  ttsUnlock();
+  if (!VOICE.on) setVoice(true, false);           // you spoke to it, so it answers by voice (switch off any time)
   if (!SR) { toast("Voice input needs Chrome, Edge or Safari: type instead."); return; }
   if (CONV.on) convOff();                                          // one recognizer at a time
   if (MIC.on) { try { MIC.rec && MIC.rec.stop(); } catch (_) {} return; }
@@ -1663,7 +1686,7 @@ const CONV_LABEL = { idle: "Conversation off", listening: "● Listening", think
 const CONV_PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 // Android routes audio to "call mode" while a mic stream is open, which makes Volt's voice very quiet: there,
 // interrupt by tapping the badge (or speak after Volt finishes) instead of the mic-level detector.
-const CONV_LEVEL_BARGE = !/Android/i.test(navigator.userAgent);
+const CONV_LEVEL_BARGE = !TTS_PHONE;   // phones: an open mic makes the speaker quiet; tap the badge to interrupt
 const convMicOn = () => !!SR && $("convMic").checked && !CONV.blocked;
 function convSet(st) {
   CONV.state = st;
@@ -1681,6 +1704,7 @@ async function convWakeLock(on) {
 document.addEventListener("visibilitychange", () => { if (CONV.on && document.visibilityState === "visible") convWakeLock(true); });
 
 function convOn() {
+  ttsUnlock();
   if (MIC.on) { try { MIC.rec.stop(); } catch (_) {} }
   Object.assign(CONV, { on: true, empty: 0, blocked: false, busy: false });
   $("convBtn").classList.add("on"); $("convBtn").setAttribute("aria-pressed", "true");
