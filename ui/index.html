@@ -401,6 +401,31 @@ input[type=range]{accent-color:#0b6e4f}
 .w-card p b{color:#f3dc8c}
 .w-go{background:linear-gradient(135deg,#e7c766,#c9a227 50%,#a7841b);color:#062a1f;box-shadow:0 10px 30px rgba(201,162,39,.45)}
 @keyframes wPulse{50%{box-shadow:0 10px 40px rgba(201,162,39,.7),0 0 0 8px rgba(231,199,102,.15)}}
+
+/* welcome: road with cars driving by, chargers that react */
+.w-road{position:absolute;left:0;right:0;bottom:0;height:110px;z-index:1;perspective:600px}
+.w-road::before{content:"";position:absolute;left:-10%;right:-10%;top:30px;height:64px;transform:rotateX(35deg);
+  background:linear-gradient(180deg,#0d1f18,#15322a);border-top:2px solid rgba(212,175,55,.6);border-bottom:2px solid rgba(212,175,55,.6);
+  box-shadow:0 0 30px rgba(212,175,55,.2)}
+.w-lane{position:absolute;left:-10%;right:-10%;top:60px;height:4px;transform:rotateX(35deg);
+  background:repeating-linear-gradient(90deg,#e7c766 0 40px,transparent 40px 80px);animation:wLane .8s linear infinite;opacity:.8}
+@keyframes wLane{to{background-position:-80px 0}}
+.w-car{position:absolute;top:8px;width:150px;filter:drop-shadow(0 10px 10px rgba(0,0,0,.6));animation:wDrive 9s linear infinite}
+.w-car svg{width:100%;display:block}
+.w-car .hl{filter:drop-shadow(0 0 8px #fff6c9)}
+.w-car::after{content:"";position:absolute;right:-90px;top:36px;width:100px;height:22px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,246,201,.55),transparent)}
+.k2{width:130px;top:22px;animation-duration:12s;animation-delay:-5s}
+.k3{width:120px;top:-2px;animation-duration:15s;animation-delay:-10s;opacity:.85}
+@keyframes wDrive{from{transform:translateX(-220px)}to{transform:translateX(calc(100vw + 60px))}}
+.w-ch{cursor:pointer;transition:filter .3s}
+.w-ch:hover,.w-ch.zap{filter:drop-shadow(0 18px 24px rgba(0,0,0,.5)) drop-shadow(0 0 34px rgba(231,199,102,.85))}
+.w-ch.zap::after{content:"⚡";position:absolute;left:50%;top:-10px;font-size:34px;transform:translateX(-50%);animation:wZap .9s ease-out forwards}
+@keyframes wZap{from{opacity:1;transform:translate(-50%,0) scale(.6)}to{opacity:0;transform:translate(-50%,-60px) scale(1.4)}}
+.w-card{transition:transform .2s ease-out}
+@media (max-width:600px){.w-road{bottom:0}.w-car{width:110px}.k2{width:95px}.k3{width:85px}}
+.c3,.c4{bottom:15%}
+.w-card{margin-bottom:110px}
 </style>
 </head>
 <body>
@@ -614,6 +639,12 @@ input[type=range]{accent-color:#0b6e4f}
     <div class="w-ch c3"><svg viewBox="0 0 120 200" aria-hidden="true"><defs><linearGradient id="cgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#e9dfbf"/></linearGradient><linearGradient id="cgS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a06f"/><stop offset="1" stop-color="#c9a227"/></linearGradient></defs><rect x="20" y="10" width="62" height="170" rx="14" fill="url(#cgB)"/><rect x="30" y="26" width="42" height="34" rx="6" fill="#0f172a"/><rect x="34" y="30" width="34" height="26" rx="4" fill="url(#cgS)" class="scr"/><path d="M52 34l-8 12h7l-3 9 10-13h-7l3-8z" fill="#fff"/><rect x="38" y="72" width="26" height="6" rx="3" fill="#cbd5e1"/><circle cx="51" cy="98" r="9" fill="#0f172a"/><circle cx="51" cy="98" r="4" fill="#34d399" class="led"/><path d="M82 110c22 6 26 30 14 46s-10 30 0 36" stroke="#1e293b" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="88" y="182" width="16" height="12" rx="3" fill="#1e293b"/><rect x="14" y="180" width="74" height="12" rx="4" fill="#94a3b8"/></svg></div>
     <div class="w-ch c4"><svg viewBox="0 0 120 200" aria-hidden="true"><defs><linearGradient id="cgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#e9dfbf"/></linearGradient><linearGradient id="cgS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a06f"/><stop offset="1" stop-color="#c9a227"/></linearGradient></defs><rect x="20" y="10" width="62" height="170" rx="14" fill="url(#cgB)"/><rect x="30" y="26" width="42" height="34" rx="6" fill="#0f172a"/><rect x="34" y="30" width="34" height="26" rx="4" fill="url(#cgS)" class="scr"/><path d="M52 34l-8 12h7l-3 9 10-13h-7l3-8z" fill="#fff"/><rect x="38" y="72" width="26" height="6" rx="3" fill="#cbd5e1"/><circle cx="51" cy="98" r="9" fill="#0f172a"/><circle cx="51" cy="98" r="4" fill="#34d399" class="led"/><path d="M82 110c22 6 26 30 14 46s-10 30 0 36" stroke="#1e293b" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="88" y="182" width="16" height="12" rx="3" fill="#1e293b"/><rect x="14" y="180" width="74" height="12" rx="4" fill="#94a3b8"/></svg></div>
     <div class="w-ch c5"><svg viewBox="0 0 120 200" aria-hidden="true"><defs><linearGradient id="cgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#e9dfbf"/></linearGradient><linearGradient id="cgS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a06f"/><stop offset="1" stop-color="#c9a227"/></linearGradient></defs><rect x="20" y="10" width="62" height="170" rx="14" fill="url(#cgB)"/><rect x="30" y="26" width="42" height="34" rx="6" fill="#0f172a"/><rect x="34" y="30" width="34" height="26" rx="4" fill="url(#cgS)" class="scr"/><path d="M52 34l-8 12h7l-3 9 10-13h-7l3-8z" fill="#fff"/><rect x="38" y="72" width="26" height="6" rx="3" fill="#cbd5e1"/><circle cx="51" cy="98" r="9" fill="#0f172a"/><circle cx="51" cy="98" r="4" fill="#34d399" class="led"/><path d="M82 110c22 6 26 30 14 46s-10 30 0 36" stroke="#1e293b" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="88" y="182" width="16" height="12" rx="3" fill="#1e293b"/><rect x="14" y="180" width="74" height="12" rx="4" fill="#94a3b8"/></svg></div>
+  </div>
+  <div class="w-road" aria-hidden="true">
+    <div class="w-lane"></div>
+    <div class="w-car k1"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M14 52c0-10 6-16 18-18l34-4 26-18c6-4 12-6 20-6h40c10 0 18 4 24 12l14 14 14 4c8 2 12 8 12 16v6H14z" fill="#fffdf5"/><path d="M98 16h36c6 0 12 4 15 9l7 9H80z" fill="#9fd9c2"/><circle cx="56" cy="62" r="13" fill="#0b1510"/><circle cx="56" cy="62" r="6" fill="#c9a227"/><circle cx="166" cy="62" r="13" fill="#0b1510"/><circle cx="166" cy="62" r="6" fill="#c9a227"/><path d="M200 46h12" stroke="#fff6c9" stroke-width="5" stroke-linecap="round" class="hl"/><path d="M60 40h12M120 40h10" stroke="rgba(255,255,255,.35)" stroke-width="2"/><path d="M84 46l6-10h6l-2 6h6l-8 12 2-8z" fill="#e7c766"/></svg></div>
+    <div class="w-car k2"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M14 52c0-10 6-16 18-18l34-4 26-18c6-4 12-6 20-6h40c10 0 18 4 24 12l14 14 14 4c8 2 12 8 12 16v6H14z" fill="#0f7a57"/><path d="M98 16h36c6 0 12 4 15 9l7 9H80z" fill="#cdebdc"/><circle cx="56" cy="62" r="13" fill="#0b1510"/><circle cx="56" cy="62" r="6" fill="#c9a227"/><circle cx="166" cy="62" r="13" fill="#0b1510"/><circle cx="166" cy="62" r="6" fill="#c9a227"/><path d="M200 46h12" stroke="#fff6c9" stroke-width="5" stroke-linecap="round" class="hl"/><path d="M60 40h12M120 40h10" stroke="rgba(255,255,255,.35)" stroke-width="2"/><path d="M84 46l6-10h6l-2 6h6l-8 12 2-8z" fill="#e7c766"/></svg></div>
+    <div class="w-car k3"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M14 52c0-10 6-16 18-18l34-4 26-18c6-4 12-6 20-6h40c10 0 18 4 24 12l14 14 14 4c8 2 12 8 12 16v6H14z" fill="#c9a227"/><path d="M98 16h36c6 0 12 4 15 9l7 9H80z" fill="#fff2c2"/><circle cx="56" cy="62" r="13" fill="#0b1510"/><circle cx="56" cy="62" r="6" fill="#c9a227"/><circle cx="166" cy="62" r="13" fill="#0b1510"/><circle cx="166" cy="62" r="6" fill="#c9a227"/><path d="M200 46h12" stroke="#fff6c9" stroke-width="5" stroke-linecap="round" class="hl"/><path d="M60 40h12M120 40h10" stroke="rgba(255,255,255,.35)" stroke-width="2"/><path d="M84 46l6-10h6l-2 6h6l-8 12 2-8z" fill="#e7c766"/></svg></div>
   </div>
   <div class="w-sparks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div class="w-card">
@@ -2035,8 +2066,13 @@ $("wGo").onclick = () => {
 };
 $("welcome").addEventListener("pointermove", (e) => {
   const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
-  $("wStage").style.transform = `rotateY(${x * 10}deg) rotateX(${-y * 6}deg)`;
+  $("wStage").style.transform = `rotateY(${x * 14}deg) rotateX(${-y * 8}deg)`;
+  document.querySelector(".w-card").style.transform = `rotateY(${x * 6}deg) rotateX(${-y * 4}deg)`;
 });
+// tap a charger: it lights up and "charges"
+document.querySelectorAll(".w-ch").forEach((c) => c.addEventListener("click", () => {
+  c.classList.remove("zap"); void c.offsetWidth; c.classList.add("zap"); setTimeout(() => c.classList.remove("zap"), 900);
+}));
 $("convState").onclick = () => { if (CONV.state === "speaking") convInterrupt(); else if (CONV.state === "sleeping") convWake(""); };
 $("convMic").onchange = () => {
   if (!CONV.on) return;
