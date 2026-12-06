@@ -183,7 +183,7 @@ def test_geocode_prefers_results_matching_what_was_said(monkeypatch):
             return [_res("Sector 65", "Sector 65, Gurugram, Haryana", 28.39, 77.07, 0.3)]
         return []
     monkeypatch.setattr(geocode, "_nominatim", nom)
-    monkeypatch.setattr(geocode, "_photon", lambda q, near: [])
+    monkeypatch.setattr(geocode, "_photon", lambda q, near, country=None: [])
     g = geocode.geocode("Gurgaon sector 65 at Suncity", (28.61, 77.23))
     assert g["results"][0]["name"] == "Sector 65" and g["note"]          # the sector number wins, and we say so
 
@@ -192,7 +192,7 @@ def test_geocode_falls_back_to_photon_and_fails_cleanly(monkeypatch):
     def down(*a):
         raise net.UpstreamError("nominatim", "HTTP 503")
     monkeypatch.setattr(geocode, "_nominatim", down)
-    monkeypatch.setattr(geocode, "_photon", lambda q, near: [_res("Mysuru Palace", "Mysuru Palace, Mysuru")])
+    monkeypatch.setattr(geocode, "_photon", lambda q, near, country=None: [_res("Mysuru Palace", "Mysuru Palace, Mysuru")])
     assert geocode.geocode("Mysore palace")["results"][0]["name"] == "Mysuru Palace"
     monkeypatch.setattr(geocode, "_photon", down)
     with pytest.raises(net.UpstreamError):
@@ -521,3 +521,24 @@ def test_gemini_request_shape(monkeypatch):
     assert llm.parse("kab tak pahunchenge?") == {"intents": ["ask_eta"], "slots": {}}
     assert "generativelanguage.googleapis.com" in seen["url"] and seen["headers"]["x-goog-api-key"] == "k"
     assert b'"responseMimeType": "application/json"' in seen["body"]
+
+
+def test_project_forward_only_on_out_and_back_detour():
+    from chargewise.geo import Polyline
+    # out to a charger at (0, 0.02) and back along the same road, then on east
+    line = Polyline([(0, 0), (0, 0.02), (0, 0), (0, 0.0001), (0.02, 0.0001)])
+    here = (0, 0.01)                     # halfway, could be the way in or the way back
+    assert line.project(here)[0] < 1.5   # without a hint: the first (inbound) leg
+    back = line.project(here, from_km=2.3)[0]
+    assert back > 2.3                    # with progress past the charger: the return leg
+
+
+def test_geocode_ranks_the_named_place_over_a_shop_inside_it_and_dedupes(monkeypatch):
+    from chargewise import geocode
+    shop = {"name": "Starbucks", "address": "Starbucks, Phoenix Marketcity, Whitefield Road, Bengaluru", "lat": 12.997, "lng": 77.696,
+            "type": "cafe", "importance": 0.5, "source": "Nominatim (OpenStreetMap)", "stale": False}
+    mall = dict(shop, name="Phoenix Marketcity", address="Phoenix Marketcity, Whitefield Road, Bengaluru", lat=12.9975, type="mall", importance=0.3)
+    monkeypatch.setattr(geocode, "_nominatim", lambda q, near, country: [shop, mall, dict(mall, lat=12.9976)])
+    monkeypatch.setattr(geocode, "_photon", lambda q, near, country=None: [])
+    res = geocode.geocode("Phoenix Marketcity Bangalore")["results"]
+    assert res[0]["name"] == "Phoenix Marketcity" and len(res) == 2
