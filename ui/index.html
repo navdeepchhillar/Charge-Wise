@@ -274,7 +274,7 @@ details.more[open]>summary::after{transform:rotate(180deg)}
 details.more>summary small{color:var(--muted);font-weight:400;margin-left:4px}
 details.about{border-top:0;margin-top:0;padding-top:6px}
 details.about section{margin:6px 0 10px}
-#tripReply{display:none!important}               /* the reply lives in the Volt card now */
+#tripReply{display:none!important}               /* the reply lives in the Chiku card now */
 @media (prefers-reduced-motion:reduce){.volt-orb *{animation:none!important}}
 </style>
 </head>
@@ -290,14 +290,14 @@ details.about section{margin:6px 0 10px}
 </header>
 <main>
   <aside>
-    <section class="volt-hero" aria-label="Talk to Volt">
-      <button class="volt-orb" id="voltOrb" data-s="idle" aria-pressed="false" aria-label="Talk to Volt">
+    <section class="volt-hero" aria-label="Talk to Chiku">
+      <button class="volt-orb" id="voltOrb" data-s="idle" aria-pressed="false" aria-label="Talk to Chiku">
         <span class="ring r1"></span><span class="ring r2"></span>
         <span class="orb-core"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z" fill="currentColor"/></svg></span>
       </button>
       <div class="volt-text">
-        <b id="voltTitle">Talk to Volt</b>
-        <span id="voltSub">Tap, then just speak. Volt answers out loud.</span>
+        <b id="voltTitle">Talk to Chiku</b>
+        <span id="voltSub">Tap, then just speak. Chiku answers out loud.</span>
       </div>
       <button class="volt-end" id="voltEnd" hidden aria-label="End the conversation">✕</button>
       <div class="volt-say" id="voltSay" hidden></div>
@@ -309,7 +309,7 @@ details.about section{margin:6px 0 10px}
     </button>
     <section class="card assistant" aria-label="Voice assistant" id="chatCard" hidden>
       <div class="ask">
-        <button class="mic conv-btn" id="convBtn" title="Conversation with Volt: hands-free, two-way" aria-label="Start or stop a conversation with Volt" aria-pressed="false">💬</button>
+        <button class="mic conv-btn" id="convBtn" title="Conversation with Chiku: hands-free, two-way" aria-label="Start or stop a conversation with Chiku" aria-pressed="false">💬</button>
         <input type="text" id="askInput" autocomplete="off" placeholder="e.g. Going to Gurgaon sector 65, I have 25% battery" aria-label="Type a destination or command">
         <button class="btn small" id="askGo">Go</button>
       </div>
@@ -319,7 +319,7 @@ details.about section{margin:6px 0 10px}
       </div>
       <div class="ask-row conv-row">
         <label class="switch"><input type="checkbox" id="convMic" checked> 🎙 Mic in conversation</label>
-        <button class="conv-state" id="convState" data-s="idle" title="Tap while Volt speaks to interrupt">Conversation off</button>
+        <button class="conv-state" id="convState" data-s="idle" title="Tap while Chiku speaks to interrupt">Conversation off</button>
       </div>
       <div class="chips" id="examples">
         <button class="chip">Going to Mysore Palace, I have 30% battery</button>
@@ -939,7 +939,7 @@ function setMode(mode) {
     setStationSet([...TRIP.stations.values()]);
     $("progText").textContent = "no trip yet";
     $("alert").className = "alert ok";
-    $("alert").textContent = TRIP.plan ? TRIP.plan.alert.message : "Tap the Volt button and say where you're going, e.g. ‘Mysore Palace, I have 40% battery’. Or type it above.";
+    $("alert").textContent = TRIP.plan ? TRIP.plan.alert.message : "Tap the Chiku button and say where you're going, e.g. ‘Mysore Palace, I have 40% battery’. Or type it above.";
     if (TRIP.plan) drawPlan(TRIP.plan, false);
     tripDash();
   } else {
@@ -1563,7 +1563,7 @@ function tripDash() {
 
 // ── Voice output (speechSynthesis: free, built into the browser) ─────────────────────────────
 const VOICE = { on: false, last: "", lastAt: 0, voice: null };
-var CONV = { on: false, state: "idle", capture: null, rec: null, timer: null, empty: 0 };   // conversation mode (Volt), see below
+var CONV = { on: false, state: "idle", capture: null, rec: null, timer: null, empty: 0 };   // conversation mode (Chiku), see below
 try { VOICE.on = localStorage.getItem("cw-voice") === "1"; } catch (_) {}
 $("voiceOut").checked = VOICE.on;
 $("voiceOut").onchange = () => setVoice($("voiceOut").checked, true);
@@ -1576,13 +1576,15 @@ function setVoice(on, announce) {
 function pickVoice() {
   if (!("speechSynthesis" in window)) return null;
   const vs = speechSynthesis.getVoices();
-  return vs.find((v) => v.lang === "en-IN") || vs.find((v) => /^en[-_]GB/.test(v.lang)) || vs.find((v) => /^en/.test(v.lang)) || null;
+  const en = vs.filter((v) => /^en/i.test(v.lang)), female = /female|woman|veena|heera|neerja|kalpana|samantha|karen|moira|tessa|serena|zira|aria|jenny|sonia|libby|natasha|google uk english female|google us english/i;
+  return en.find((v) => /en[-_]IN/i.test(v.lang) && female.test(v.name)) || en.find((v) => female.test(v.name))
+    || en.find((v) => /en[-_]IN/i.test(v.lang)) || en[0] || null;
 }
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => (VOICE.voice = pickVoice());
 // Phones: speaking right after cancel() or right after the mic closes is often silently dropped (Android Chrome)
 // or played through the quiet call earpiece (iPhone), so wait a moment for the audio to switch back to the speaker.
 const TTS_PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
-// Volt's voice: natural audio from the server (/api/tts, free Groq / Gemini voices) played in an <audio> element,
+// Chiku's voice: natural audio from the server (/api/tts, free Groq / Gemini voices) played in an <audio> element,
 // which phones play reliably through the loudspeaker. If the server has no voice, the browser's own voice is used.
 const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 function stopSpeech() {
@@ -1604,7 +1606,7 @@ function speakNow(text) {
   VOICE.cur = null; stopSpeech();                  // the new reply replaces the old one (no "ended" for the old one)
   const gen = VOICE.gen, u = { text, onend: null, onerror: null };   // a speech handle, like SpeechSynthesisUtterance
   VOICE.cur = u;
-  if (CONV.on) convSpeaking(u, text);              // conversation mode: pause the recognizer while Volt talks
+  if (CONV.on) convSpeaking(u, text);              // conversation mode: pause the recognizer while Chiku talks
   const done = () => { if (VOICE.cur === u) VOICE.cur = null; if (u.onend) u.onend(); };
   const browser = () => { if (gen === VOICE.gen) browserSpeak(text, done, gen); };
   if ((VOICE.serverOff || 0) > Date.now()) { browser(); return; }
@@ -1624,7 +1626,7 @@ function browserSpeak(text, done, gen) {
   const u = new SpeechSynthesisUtterance(text);
   VOICE.voice = VOICE.voice || pickVoice();
   if (VOICE.voice) { u.voice = VOICE.voice; u.lang = VOICE.voice.lang; } else u.lang = "en-US";
-  u.rate = 1.0; u.volume = 1;
+  u.rate = 0.95; u.pitch = 1.1; u.volume = 1;            // a little slower and lighter: softer, more polite
   let started = false;
   u.onstart = () => { started = true; VOICE.worked = true; };
   u.onend = u.onerror = () => { if (gen === VOICE.gen) done(); };
@@ -1729,28 +1731,30 @@ $("askGo").onclick = () => { const t = $("askInput").value.trim(); if (t) { $("a
 $("askInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("askGo").onclick(); });
 $("examples").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) handleUtterance(b.textContent); });
 
-// ── Conversation mode: "Volt", a hands-free two-way voice chat ─────────────────────────────────────────
+// ── Conversation mode: "Chiku", a hands-free two-way voice chat ─────────────────────────────────────────
 // Free only: Web Speech API (listen), speechSynthesis (speak), /api/chat (free Groq/Gemini key, else rule replies).
-// States: idle → listening → thinking → speaking → listening …; 2 silent 8 s windows → sleeping ("Hey Volt" wakes).
+// States: idle → listening → thinking → speaking → listening …; 2 silent 8 s windows → sleeping ("Hey Chiku" wakes).
 // Note: the Web Speech API has no real noise control. Traffic noise is only reduced by the filters below
-// (confidence, length, fillers, nothing heard while Volt speaks) and by the browser's echo cancellation.
+// (confidence, length, fillers, nothing heard while Chiku speaks) and by the browser's echo cancellation.
 // Pure functions below, tested with Node: node tests/volt_words.test.mjs
 // <volt-words>
 const VOLT = (() => {
-  const NAME = ["volt", "volts", "bolt", "bolts", "vault", "vaults", "walt", "wolt", "vold", "voult", "volte", "voltz", "molt", "vote"];
-  const HEY = ["hey", "hi", "hello", "hay", "hai", "helo", "hallo", "ok", "okay", "a", "ay", "yo", "oye"];
+  const NAME = ["chiku", "chikoo", "cheeku", "cheekoo", "chikku", "chicku", "chikku", "cheeko", "chico", "chiko", "chikko", "chuku",
+    "cheekue", "chikhu", "chiqu", "chikau", "tiku", "teeku", "shiku", "chika"];
+  const HEY = ["hey", "hi", "high", "hii", "hello", "hay", "hai", "helo", "hallo", "ok", "okay", "a", "ay", "yo", "oye"];
   const STOP = ["stop", "stopp", "stap", "stob", "stops"];
   const FILLER = ["um", "umm", "uh", "uhh", "hmm", "hm", "mm", "mmm", "ah", "aah", "er", "erm", "huh", "oh"];
   const KEEP = ["ok", "no", "ha", "na"];
-  const norm = (t) => (t || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  const norm = (t) => (t || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim()
+    .replace(/\b(?:chee|chi|chea|chih) ?(?:koo|ku|ko|coo|cu|kou)\b/g, "chiku");   // "chee koo" heard as two words
   const words = (t) => norm(t).split(" ").filter(Boolean);
   const isName = (w) => NAME.includes(w);
-  // "stop volt", "volt stop", "volt, please stop": a stop word with the bot's name at most 2 words away
+  // "stop chiku", "volt stop", "volt, please stop": a stop word with the bot's name at most 2 words away
   function isStop(text) {
     const w = words(text);
     return w.some((x, i) => STOP.includes(x) && [i - 2, i - 1, i + 1, i + 2].some((j) => isName(w[j])));
   }
-  // "hey volt", "hello bolt", or just "volt" on its own. Returns what was said after it ("" if nothing), else null.
+  // "hey chiku", "hello bolt", or just "volt" on its own. Returns what was said after it ("" if nothing), else null.
   function wakeRest(text) {
     const w = words(text);
     if (w.length === 1 && isName(w[0])) return "";
@@ -1774,7 +1778,7 @@ const VOLT = (() => {
     if (state === "idle") return { action: "ignore" };
     if (isStop(text)) return { action: "stop" };
     const rest = wakeRest(text);
-    if (rest === "") return { action: "ignore" };            // "hey volt" while already talking: nothing to do
+    if (rest === "") return { action: "ignore" };            // "hey chiku" while already talking: nothing to do
     return { action: "turn", text: rest == null ? text.trim() : rest };
   }
   return { isStop, wakeRest, ignoreReason, decide, norm };
@@ -1782,11 +1786,11 @@ const VOLT = (() => {
 // </volt-words>
 
 const CONV_LABEL = { idle: "Conversation off", listening: "● Listening", thinking: "… Thinking", speaking: "🔊 Speaking · tap to interrupt",
-  sleeping: "💤 Sleeping · say “Hey Volt”" };
+  sleeping: "💤 Sleeping · say “Hi Chiku”" };
 // phones: one phrase per recognition session (continuous mode repeats or never finalises results on Android / iOS)
 const CONV_PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
-// Android routes audio to "call mode" while a mic stream is open, which makes Volt's voice very quiet: there,
-// interrupt by tapping the badge (or speak after Volt finishes) instead of the mic-level detector.
+// Android routes audio to "call mode" while a mic stream is open, which makes Chiku's voice very quiet: there,
+// interrupt by tapping the badge (or speak after Chiku finishes) instead of the mic-level detector.
 const CONV_LEVEL_BARGE = !TTS_PHONE;   // phones: an open mic makes the speaker quiet; tap the badge to interrupt
 const convMicOn = () => !!SR && $("convMic").checked && !CONV.blocked;
 function convSet(st) {
@@ -1806,6 +1810,7 @@ async function convWakeLock(on) {
 document.addEventListener("visibilitychange", () => { if (CONV.on && document.visibilityState === "visible") convWakeLock(true); });
 
 function convOn() {
+  try { localStorage.setItem("cw-chiku-auto", "1"); } catch (_) {}
   ttsUnlock();
   if (MIC.on) { try { MIC.rec.stop(); } catch (_) {} }
   Object.assign(CONV, { on: true, empty: 0, blocked: false, busy: false });
@@ -1820,7 +1825,8 @@ function convOn() {
       }
     });
   }
-  convReply("Hi, I'm Volt. Tell me where you're going and how much battery you have. Say stop Volt to pause me.");
+  VOICE.introDone = true;
+  convReply("Hi, I'm Chiku, your voice assistant in Chargewise. Where would you like to go today, and how much battery do you have?");
 }
 function convOff() {
   CONV.on = false; clearTimeout(CONV.timer); clearTimeout(CONV.safety); CONV.capture = null; CONV.curU = null;
@@ -1830,9 +1836,9 @@ function convOff() {
   $("convBtn").classList.remove("on"); $("convBtn").setAttribute("aria-pressed", "false");
 }
 $("convBtn").onclick = () => (CONV.on ? convOff() : convOn());
-const VOLT_TEXT = { idle: ["Talk to Volt", "Tap, then just speak. Volt answers out loud."], listening: ["Listening…", "Go ahead, I'm listening."],
-  thinking: ["Thinking…", "Working on it."], speaking: ["Volt is speaking", "Tap the button to interrupt."],
-  sleeping: ["Sleeping", "Say “Hey Volt”, or tap the button."] };
+const VOLT_TEXT = { idle: ["Talk to Chiku", "Tap, then just speak. Chiku answers out loud."], listening: ["Listening…", "Go ahead, I'm listening."],
+  thinking: ["Thinking…", "Working on it."], speaking: ["Chiku is speaking", "Tap the button to interrupt."],
+  sleeping: ["Say “Hi Chiku”", "I'm listening for my name. Or tap the button."] };
 function voltUi(st) {
   const o = $("voltOrb"); o.dataset.s = st; o.setAttribute("aria-pressed", st !== "idle");
   const t = st === "listening" && !convMicOn() ? ["Your turn", "Type below: the mic is off."] : VOLT_TEXT[st];
@@ -1843,7 +1849,32 @@ $("voltOrb").onclick = () => {
   if (!CONV.on) convOn(); else if (CONV.state === "speaking") convInterrupt(); else if (CONV.state === "sleeping") convWake("");
   else if (!convMicOn()) setChat(true); else convOff();
 };
-$("voltEnd").onclick = () => convOff();
+$("voltEnd").onclick = () => { convOff(); try { localStorage.setItem("cw-chiku-auto", "0"); } catch (_) {} };
+// Like Siri: Chiku introduces itself, then waits quietly for "Hi Chiku" (sleeping state, mic on).
+// Browsers only allow sound and the mic after the first tap, so the spoken intro plays on the first tap anywhere;
+// if the mic was already allowed on an earlier visit, Chiku listens for "Hi Chiku" straight away. ✕ turns it off.
+const CHIKU_INTRO = "Hi, I'm Chiku, your voice assistant in Chargewise. Just say “Hi Chiku” whenever you need me.";
+function chikuWait(intro) {
+  if (!CONV.on) { Object.assign(CONV, { on: true, empty: 0, blocked: false, busy: false }); $("convBtn").classList.add("on"); convWakeLock(true); }
+  if (!VOICE.on) setVoice(true, false);
+  convSet("sleeping");
+  if (intro && !VOICE.introDone) { VOICE.introDone = true; bot(CHIKU_INTRO); VOICE.lastSaid = CHIKU_INTRO; speakNow(CHIKU_INTRO); }
+  else convSleep(true);
+}
+async function chikuOnLoad() {
+  try { if (localStorage.getItem("cw-chiku-auto") === "0") return; } catch (_) {}
+  showReply("bot", CHIKU_INTRO);
+  if (!SR) return;
+  try { if (navigator.permissions && (await navigator.permissions.query({ name: "microphone" })).state === "granted") chikuWait(false); } catch (_) {}
+  const first = (e) => {
+    if (e.target.closest("#ob")) return;                                   // finish the welcome screen first
+    document.removeEventListener("pointerdown", first, true);
+    if (e.target.closest("#voltOrb,#voltEnd,#convBtn") || VOICE.introDone) return;   // the Chiku button greets by itself
+    ttsUnlock(); chikuWait(true);
+  };
+  document.addEventListener("pointerdown", first, true);
+}
+setTimeout(chikuOnLoad, 1000);
 $("convState").onclick = () => { if (CONV.state === "speaking") convInterrupt(); else if (CONV.state === "sleeping") convWake(""); };
 $("convMic").onchange = () => {
   if (!CONV.on) return;
@@ -1892,18 +1923,18 @@ function convArmSilence() {
 }
 function convSleep(quiet) {
   clearTimeout(CONV.timer); CONV.empty = 0; convSet("sleeping");
-  if (!quiet) bot("I'll wait here. Say “Hey Volt” when you need me.");
+  if (!quiet) bot("I'll wait here. Say “Hi Chiku” when you need me.");
   if (convMicOn()) convStartRec();
 }
 function convStop() {
   CONV.curU = null; stopSpeech();
   CONV.speaking = false; clearTimeout(CONV.safety); convStopBarge();
-  bot("OK, paused. Say “Hey Volt” when you need me.");
+  bot("OK, paused. Say “Hi Chiku” when you need me.");
   convSleep(true);
 }
 function convWake(rest) {
   CONV.empty = 0;
-  if (rest) convTurn(rest); else { convSet("listening"); convReply("Yes?"); }
+  if (rest) convTurn(rest); else { convSet("listening"); convReply("Yes, how can I help?"); }
 }
 
 // one recognizer, continuous, restarted whenever the browser ends it (it stops by itself every so often)
@@ -1949,7 +1980,7 @@ function convHeard(text, confidence) {
   else if (d.action === "turn" && CONV.state === "listening") convTurn(d.text);
 }
 
-// typed text in conversation mode: the same stop / wake words work; typing while asleep wakes Volt
+// typed text in conversation mode: the same stop / wake words work; typing while asleep wakes Chiku
 function convTyped(t) {
   const sleeping = CONV.state === "sleeping", d = VOLT.decide(t, sleeping ? "sleeping" : "listening");
   if (d.action === "stop") convStop();
@@ -1995,7 +2026,7 @@ async function convTurn(text) {
   } finally { CONV.capture = null; CONV.busy = false; }
 }
 
-// best-effort barge-in: while Volt speaks, a loud voice for ~300 ms cancels the speech (echo cancellation on).
+// best-effort barge-in: while Chiku speaks, a loud voice for ~300 ms cancels the speech (echo cancellation on).
 // The mic stream is opened only while speaking, so it never fights the speech recognizer for the microphone.
 async function convStartBarge() {
   if (!CONV_LEVEL_BARGE || !convMicOn() || !navigator.mediaDevices || CONV.barge) return;
@@ -2010,7 +2041,7 @@ async function convStartBarge() {
       an.getFloatTimeDomainData(buf);
       let sum = 0; for (const x of buf) sum += x * x;
       const rms = Math.sqrt(sum / buf.length);
-      if (b.n < 8) { b.base = (b.base * b.n + rms) / (b.n + 1); b.n++; return; }   // first 400 ms: the room + Volt's echo
+      if (b.n < 8) { b.base = (b.base * b.n + rms) / (b.n + 1); b.n++; return; }   // first 400 ms: the room + Chiku's echo
       b.loud = rms > Math.max(0.06, b.base * 3) ? b.loud + 50 : 0;
       if (b.loud >= 300) convInterrupt();
     }, 50);
