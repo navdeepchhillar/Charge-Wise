@@ -1688,9 +1688,12 @@ function navUpdate() {
   const arr = new Date(Date.now() + (min + ((p.arrival && p.arrival.charging_min) || 0)) * 60000);
   $("ebMin").textContent = fmtMin(min); $("ebRest").textContent = `· ${fmtDist(left)} · ${pad(arr.getHours())}:${pad(arr.getMinutes())}`;
   const ap = p.arrival ? Math.round(p.arrival.pct) : null, low = ap != null && ap < +$("chargeBelow").value;
-  $("ebBatt").textContent = `🔋 ${Math.round(TRIP.soc)}%` + (ap != null ? ` → ${ap}%` : "");
-  $("ebBatt").className = "batt" + (low ? " low" : "");
-  $("ebBatt").title = "battery now → on arrival (estimated)";
+  const cant = p.status === "infeasible" || (ap != null && ap <= 0);
+  $("ebBatt").textContent = `🔋 ${Math.round(TRIP.soc)}%` + (cant ? " · ⚠ charge needed" : ap != null ? ` → ${ap}%` : "");
+  $("ebBatt").className = "batt" + (low || cant ? " low" : "");
+  $("ebBatt").title = cant ? "Not enough battery to get there: tap to find a charger" : "battery now → on arrival (estimated)";
+  $("ebBatt").style.cursor = cant || low ? "pointer" : "";
+  $("ebBatt").onclick = cant || low ? addChargingStop : null;
   $("ebGo").hidden = TRIP.active; $("ebEnd").hidden = !TRIP.active;
   const i = nextStepIdx(); if (i < 0) return;
   const s = st[i], d = Math.max(0, s.at_km - (TRIP.progress || 0));
