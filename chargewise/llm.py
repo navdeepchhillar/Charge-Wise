@@ -131,3 +131,54 @@ def parse(text: str, context: Optional[Dict] = None) -> Optional[Dict]:
     except (net.UpstreamError, KeyError, IndexError, TypeError, ValueError, AttributeError):
         return None
     return got if got["intents"] or got["slots"] else None
+
+
+# ── Conversation mode ("Volt"): a short spoken reply, facts only from the app state the page sends ───────────
+CHAT_PROMPT = """You are Volt, the voice of an electric-car trip app, talking to a driver who is driving.
+Reply in at most 2 short spoken sentences: plain words, no lists, no markdown, no emojis.
+Use ONLY facts found in APP STATE or APPLIED below. Never invent or estimate battery, range, distances, times,
+prices or charger names. If the driver asks for something not in the state, say you don't have that yet.
+If APPLIED says the route changed or the driver left the route, say so first. If route options are listed and
+the driver just planned or asked about the route, mention the first one or two briefly.
+APPLIED (what the app just did, may be empty): %s
+APP STATE: %s
+Driver said: %s"""
+
+
+def _reply_text(prompt: str) -> str:
+    """One plain-text completion: 6 s timeout, no retry (a 429 or timeout falls back to the rule reply)."""
+    kind = enabled()
+    if kind == "gemini":
+        model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+        body = {"contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": 0.3, "maxOutputTokens": 120}}
+        r = net.get_json(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                         body=json.dumps(body).encode(), ttl=0, timeout=6, retries=0,
+                         headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+        return r.data["candidates"][0]["content"]["parts"][0]["text"]
+    if kind == "groq":
+        base, key, model = ("https://api.groq.com/openai/v1", os.environ["GROQ_API_KEY"],
+                            os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"))
+    else:
+        base, key, model = os.environ["LLM_BASE_URL"], os.environ["LLM_API_KEY"], os.environ.get("LLM_MODEL", "gpt-4o-mini")
+    body = {"model": model, "temperature": 0.3, "max_tokens": 120, "messages": [{"role": "user", "content": prompt}]}
+    r = net.get_json(f"{base.rstrip('/')}/chat/completions", body=json.dumps(body).encode(), ttl=0, timeout=6,
+                     retries=0, headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+    return r.data["choices"][0]["message"]["content"]
+
+
+def two_sentences(text: str) -> str:
+    text = re.sub(r"[*_#`]+", "", re.sub(r"\s+", " ", text or "")).strip()
+    parts = re.split(r"(?<=[.!?])\s+", text)
+    return " ".join(parts[:2]).strip()[:400]
+
+
+def chat(text: str, applied: str, state: Dict) -> Optional[str]:
+    """Volt's reply, or None when no key is set or the model failed / timed out / was rate-limited."""
+    if not enabled():
+        return None
+    try:
+        out = two_sentences(_reply_text(CHAT_PROMPT % (json.dumps(applied or ""), json.dumps(state or {}), json.dumps(text))))
+    except (net.UpstreamError, KeyError, IndexError, TypeError, ValueError, AttributeError):
+        return None
+    return out or None

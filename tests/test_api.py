@@ -94,3 +94,43 @@ def test_stations_near_failure_offers_browser_fallback(monkeypatch):
     fb = r.json()["detail"]["browser_fallback"]
     assert fb["urls"] and "charging_station" in fb["query"] and "around:15000,10.0,10.0" in fb["query"]
     providers._cache.clear()
+
+
+# ── Conversation mode (/api/chat) ─────────────────────────────────────────
+def _no_llm(monkeypatch):
+    for k in ("GROQ_API_KEY", "GEMINI_API_KEY", "LLM_BASE_URL", "LLM_API_KEY"):
+        monkeypatch.delenv(k, raising=False)
+
+
+def test_chat_without_key_falls_back_to_rule_reply(monkeypatch):
+    _no_llm(monkeypatch)
+    j = client.post("/api/chat", json={"text": "how much battery", "applied": "Estimated battery is 40 percent.",
+                                       "state": {"battery_pct_estimated": 40}}).json()
+    assert j == {"reply": "Estimated battery is 40 percent.", "source": "rules"}
+
+
+def test_chat_llm_reply_is_cut_to_two_sentences(monkeypatch):
+    from chargewise import llm
+    monkeypatch.setenv("GROQ_API_KEY", "x")
+    monkeypatch.setattr(llm, "_reply_text", lambda prompt: "**One.** Two! Three? Four.")
+    j = client.post("/api/chat", json={"text": "hi", "applied": "", "state": {}}).json()
+    assert j == {"reply": "One. Two!", "source": "ai"}
+
+
+def test_chat_llm_failure_or_429_falls_back(monkeypatch):
+    from chargewise import llm, net
+    monkeypatch.setenv("GROQ_API_KEY", "x")
+    def boom(prompt):
+        raise net.UpstreamError("api.groq.com", "HTTP 429")
+    monkeypatch.setattr(llm, "_reply_text", boom)
+    j = client.post("/api/chat", json={"text": "hi", "applied": "OK: battery set to 50 percent.", "state": {}}).json()
+    assert j == {"reply": "OK: battery set to 50 percent.", "source": "rules"}
+
+
+def test_chat_prompt_carries_state_and_forbids_inventing(monkeypatch):
+    from chargewise import llm
+    seen = {}
+    monkeypatch.setenv("GROQ_API_KEY", "x")
+    monkeypatch.setattr(llm, "_reply_text", lambda prompt: seen.setdefault("p", prompt) and "Fine.")
+    client.post("/api/chat", json={"text": "next stop?", "applied": "", "state": {"next_stop": {"name": "Tata Power X"}}})
+    assert "Tata Power X" in seen["p"] and "Never invent" in seen["p"]

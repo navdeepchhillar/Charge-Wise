@@ -152,29 +152,17 @@ label.check{display:flex;gap:6px;align-items:center;margin-top:10px;color:var(--
 .mic{flex:none;width:42px;height:42px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:18px;cursor:pointer;display:grid;place-items:center}
 .mic:disabled{background:var(--grey);cursor:not-allowed}
 .mic.on{background:var(--bad);animation:micpulse 1.2s infinite}
+.conv-btn.on{background:var(--good,#16a34a)}
+.conv-state{border:1px solid var(--line,#ddd);background:transparent;border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;color:var(--muted)}
+.conv-state[data-s=listening]{color:#fff;background:#16a34a;border-color:#16a34a}
+.conv-state[data-s=thinking]{color:#fff;background:#d97706;border-color:#d97706}
+.conv-state[data-s=speaking]{color:#fff;background:#2563eb;border-color:#2563eb}
+.conv-state[data-s=sleeping]{color:#fff;background:#6b7280;border-color:#6b7280}
 @keyframes micpulse{0%{box-shadow:0 0 0 0 rgba(201,55,44,.55)}70%{box-shadow:0 0 0 12px rgba(201,55,44,0)}100%{box-shadow:0 0 0 0 rgba(201,55,44,0)}}
 .ask-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted)}
 .switch{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink);font-size:12.5px;margin:0}
 .convo{margin-top:8px;display:flex;flex-direction:column;gap:5px;max-height:170px;overflow-y:auto}
 .convo:empty{display:none}
-.logo-link {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    color: inherit;
-}
-
-.logo-link svg {
-    width: 24px;
-    height: 24px;
-    flex-shrink: 0;
-    display: block;
-}
-
-.logo-link span {
-    line-height: 1;
-}
 .bub{padding:6px 10px;border-radius:12px;font-size:12.5px;max-width:92%}
 .bub.me{align-self:flex-end;background:var(--info-soft);color:#1d4ab8}
 .bub.bot{align-self:flex-start;background:var(--bg)}
@@ -250,14 +238,9 @@ select{max-width:100%;text-overflow:ellipsis}
 <body>
 <header>
   <div class="logo">
-    <a href="/" class="logo-link">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="2" y="2" width="20" height="20" rx="6" fill="#0d9f6e"/>
-            <path d="M13 5 7.5 13H12l-1 6 5.5-8H12l1-6Z" fill="#fff"/>
-        </svg>
-        <span>Chargewise</span>
-    </a>
-</div>
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="#0d9f6e"/><path d="M13 5 7.5 13H12l-1 6 5.5-8H12l1-6Z" fill="#fff"/></svg>
+    Chargewise
+  </div>
   <span class="tag">EV trip assistant · say where you're going</span>
   <button class="btn small" id="setupBtn" style="margin-left:auto">⚙ Setup</button>
   <span class="pill" id="apiPill" style="margin-left:0"><i class="dot" id="apiDot"></i><span id="apiText">connecting…</span></span>
@@ -270,13 +253,17 @@ select{max-width:100%;text-overflow:ellipsis}
     </button>
     <section class="card assistant" aria-label="Voice assistant" id="chatCard" hidden>
       <div class="ask">
-        <button class="mic" id="micBtn" title="Speak (Web Speech API)" aria-label="Speak a command">🎤</button>
+        <button class="mic conv-btn" id="convBtn" title="Conversation with Volt: hands-free, two-way" aria-label="Start or stop a conversation with Volt" aria-pressed="false">💬</button>
         <input type="text" id="askInput" autocomplete="off" placeholder="e.g. Going to Gurgaon sector 65, I have 25% battery" aria-label="Type a destination or command">
         <button class="btn small" id="askGo">Go</button>
       </div>
       <div class="ask-row">
         <label class="switch"><input type="checkbox" id="voiceOut"> 🔊 Speak results</label>
         <span id="micState">Tap 🎤 and speak, or type</span>
+      </div>
+      <div class="ask-row conv-row">
+        <label class="switch"><input type="checkbox" id="convMic" checked> 🎙 Mic in conversation</label>
+        <button class="conv-state" id="convState" data-s="idle" title="Tap while Volt speaks to interrupt">Conversation off</button>
       </div>
       <div class="chips" id="examples">
         <button class="chip">Going to Mysore Palace, I have 30% battery</button>
@@ -1202,7 +1189,7 @@ const nowClock = () => { const t = nowParts(); return `${pad(t.hour)}:${pad(t.mi
 
 function announceChanges(prev, p, prevNext, reason) {
   const s1 = p.stops[0];
-  if (p.route.rerouted) { say(`Re-routing. ${p.route.remaining_km} kilometres to go.`); logLine(nowClock(), "↪︎ Re-routed from your current position"); }
+  if (p.route.rerouted) { say(`You left the route, I've re-routed. ${p.route.remaining_km} kilometres to go.`, { force: true }); logLine(nowClock(), "↪︎ Re-routed from your current position"); }
   else if (p.route.path_changed && p.stops[0]) logLine(nowClock(), `↪︎ Route updated to go via <b>${esc(p.stops[0].station.name)}</b>`);
   if (s1 && s1.station.id !== prevNext) {
     const why = reason ? reason.charAt(0).toUpperCase() + reason.slice(1) + ". " : "";
@@ -1513,6 +1500,7 @@ function tripDash() {
 
 // ── Voice output (speechSynthesis: free, built into the browser) ─────────────────────────────
 const VOICE = { on: false, last: "", lastAt: 0, voice: null };
+var CONV = { on: false, state: "idle", capture: null, rec: null, timer: null, empty: 0 };   // conversation mode (Volt), see below
 try { VOICE.on = localStorage.getItem("cw-voice") === "1"; } catch (_) {}
 $("voiceOut").checked = VOICE.on;
 $("voiceOut").onchange = () => setVoice($("voiceOut").checked, true);
@@ -1535,11 +1523,13 @@ function speakNow(text) {
   VOICE.voice = VOICE.voice || pickVoice();
   if (VOICE.voice) u.voice = VOICE.voice;
   u.lang = (VOICE.voice && VOICE.voice.lang) || "en-IN"; u.rate = 1.0;
+  if (CONV.on) convSpeaking(u, text);              // conversation mode: pause the recognizer while Volt talks
   speechSynthesis.speak(u);
 }
 // say = show in the conversation + speak it if voice responses are on (no repeats within 20 s)
 function say(text, opts = {}) {
   if (!text) return;
+  if (CONV.capture) { CONV.capture.push(text); return; }   // conversation turn: collected, then one reply is shown + spoken
   bot(text);
   VOICE.lastSaid = text;
   if (!VOICE.on) return;
@@ -1569,7 +1559,7 @@ $("chatBanner").onclick = () => setChat($("chatCard").hidden);
 // ── Voice input (Web Speech API: free in Chrome, Edge, Safari) ───────────────────────────────
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const MIC = { rec: null, on: false, interim: null, btn: null, retried: false };
-const MIC_BTNS = ["micBtn", "micTrip", "micPlan"];
+const MIC_BTNS = ["micTrip", "micPlan"];
 if (!SR) {
   for (const id of MIC_BTNS) { $(id).disabled = true; $(id).title = "Voice input needs Chrome, Edge or Safari"; }
   $("micState").textContent = "Voice input needs Chrome/Edge/Safari: type instead";
@@ -1580,6 +1570,7 @@ function micUi(on) {
 }
 function listen(btnId) {
   if (!SR) { toast("Voice input needs Chrome, Edge or Safari: type instead."); return; }
+  if (CONV.on) convOff();                                          // one recognizer at a time
   if (MIC.on) { try { MIC.rec && MIC.rec.stop(); } catch (_) {} return; }
   if ("speechSynthesis" in window) speechSynthesis.cancel();      // don't listen to ourselves
   const rec = new SR(); MIC.rec = rec; MIC.btn = btnId;
@@ -1609,9 +1600,274 @@ function listen(btnId) {
   try { rec.start(); } catch (_) { MIC.on = false; micUi(false); toast("Microphone is busy: try again."); }
 }
 for (const id of MIC_BTNS) $(id).onclick = () => listen(id);
-$("askGo").onclick = () => { const t = $("askInput").value.trim(); if (t) { $("askInput").value = ""; handleUtterance(t); } };
+$("askGo").onclick = () => { const t = $("askInput").value.trim(); if (t) { $("askInput").value = ""; CONV.on ? convTyped(t) : handleUtterance(t); } };
 $("askInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("askGo").onclick(); });
 $("examples").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) handleUtterance(b.textContent); });
+
+// ── Conversation mode: "Volt", a hands-free two-way voice chat ─────────────────────────────────────────
+// Free only: Web Speech API (listen), speechSynthesis (speak), /api/chat (free Groq/Gemini key, else rule replies).
+// States: idle → listening → thinking → speaking → listening …; 2 silent 8 s windows → sleeping ("Hey Volt" wakes).
+// Note: the Web Speech API has no real noise control. Traffic noise is only reduced by the filters below
+// (confidence, length, fillers, nothing heard while Volt speaks) and by the browser's echo cancellation.
+// Pure functions below, tested with Node: node tests/volt_words.test.mjs
+// <volt-words>
+const VOLT = (() => {
+  const NAME = ["volt", "volts", "bolt", "bolts", "vault", "vaults", "walt", "wolt", "vold", "voult", "volte", "voltz", "molt", "vote"];
+  const HEY = ["hey", "hi", "hello", "hay", "hai", "helo", "hallo", "ok", "okay", "a", "ay", "yo", "oye"];
+  const STOP = ["stop", "stopp", "stap", "stob", "stops"];
+  const FILLER = ["um", "umm", "uh", "uhh", "hmm", "hm", "mm", "mmm", "ah", "aah", "er", "erm", "huh", "oh"];
+  const KEEP = ["ok", "no", "ha", "na"];
+  const norm = (t) => (t || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  const words = (t) => norm(t).split(" ").filter(Boolean);
+  const isName = (w) => NAME.includes(w);
+  // "stop volt", "volt stop", "volt, please stop": a stop word with the bot's name at most 2 words away
+  function isStop(text) {
+    const w = words(text);
+    return w.some((x, i) => STOP.includes(x) && [i - 2, i - 1, i + 1, i + 2].some((j) => isName(w[j])));
+  }
+  // "hey volt", "hello bolt", or just "volt" on its own. Returns what was said after it ("" if nothing), else null.
+  function wakeRest(text) {
+    const w = words(text);
+    if (w.length === 1 && isName(w[0])) return "";
+    for (let i = 0; i < Math.min(w.length - 1, 3); i++) if (HEY.includes(w[i]) && isName(w[i + 1])) return w.slice(i + 2).join(" ");
+    if (isName(w[0])) return w.slice(1).join(" ");          // "volt, what's my battery"
+    return null;
+  }
+  // a recognition result worth acting on? returns why it is ignored, or "" to keep it
+  function ignoreReason({ text, confidence, botSpeaking }) {
+    if (botSpeaking) return "bot-speaking";
+    if (typeof confidence === "number" && confidence > 0 && confidence < 0.5) return "low-confidence"; // 0 = browser didn't say
+    const n = norm(text);
+    if (n.replace(/\s/g, "").length <= 2 && !KEEP.includes(n)) return "too-short";   // but "ok" / "no" answer questions
+    if (words(n).every((x) => FILLER.includes(x))) return "filler";
+    return "";
+  }
+  // what to do with a phrase in the current state. While a conversation is active only the stop word is checked
+  // (a wake phrase is ignored, a plain "stop" or "bus stop" goes to the normal command parser).
+  function decide(text, state) {
+    if (state === "sleeping") { const rest = wakeRest(text); return rest == null ? { action: "ignore" } : { action: "wake", text: rest }; }
+    if (state === "idle") return { action: "ignore" };
+    if (isStop(text)) return { action: "stop" };
+    const rest = wakeRest(text);
+    if (rest === "") return { action: "ignore" };            // "hey volt" while already talking: nothing to do
+    return { action: "turn", text: rest == null ? text.trim() : rest };
+  }
+  return { isStop, wakeRest, ignoreReason, decide, norm };
+})();
+// </volt-words>
+
+const CONV_LABEL = { idle: "Conversation off", listening: "● Listening", thinking: "… Thinking", speaking: "🔊 Speaking · tap to interrupt",
+  sleeping: "💤 Sleeping · say “Hey Volt”" };
+const convMicOn = () => !!SR && $("convMic").checked && !CONV.blocked;
+function convSet(st) {
+  CONV.state = st;
+  const b = $("convState"); b.dataset.s = st;
+  b.textContent = st === "listening" && !convMicOn() ? "✎ Your turn · type" : CONV_LABEL[st];
+}
+if (!SR) { $("convMic").checked = false; $("convMic").disabled = true; }
+
+async function convWakeLock(on) {
+  try {
+    if (on && "wakeLock" in navigator && !CONV.wake) { CONV.wake = await navigator.wakeLock.request("screen"); CONV.wake.addEventListener("release", () => (CONV.wake = null)); }
+    if (!on && CONV.wake) { await CONV.wake.release(); CONV.wake = null; }
+  } catch (_) {}
+}
+document.addEventListener("visibilitychange", () => { if (CONV.on && document.visibilityState === "visible") convWakeLock(true); });
+
+function convOn() {
+  if (MIC.on) { try { MIC.rec.stop(); } catch (_) {} }
+  Object.assign(CONV, { on: true, empty: 0, blocked: false, busy: false });
+  $("convBtn").classList.add("on"); $("convBtn").setAttribute("aria-pressed", "true");
+  setChat(true); convWakeLock(true);
+  convReply("Hi, I'm Volt. Tell me where you're going and how much battery you have. Say stop Volt to pause me.");
+}
+function convOff() {
+  CONV.on = false; clearTimeout(CONV.timer); clearTimeout(CONV.safety); CONV.capture = null; CONV.curU = null;
+  convStopRec(); convStopBarge(); CONV.speaking = false;
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  convWakeLock(false); convSet("idle");
+  $("convBtn").classList.remove("on"); $("convBtn").setAttribute("aria-pressed", "false");
+}
+$("convBtn").onclick = () => (CONV.on ? convOff() : convOn());
+$("convState").onclick = () => { if (CONV.state === "speaking") convInterrupt(); else if (CONV.state === "sleeping") convWake(""); };
+$("convMic").onchange = () => {
+  if (!CONV.on) return;
+  if ($("convMic").checked) { CONV.blocked = false; if (CONV.state === "listening") convListen(); else if (CONV.state === "sleeping") convStartRec(); }
+  else { convStopRec(); clearTimeout(CONV.timer); convSet(CONV.state); }
+};
+
+// show the reply (always) and speak it (if "Speak results" is on); listening starts when speech ends
+function convReply(text) {
+  if (!CONV.on) return;
+  bot(text); VOICE.lastSaid = text;
+  if (VOICE.on && "speechSynthesis" in window) speakNow(text); else convListen();
+}
+// called by speakNow() for every utterance while the mode is on (replies, re-route alerts, stop updates)
+function convSpeaking(u, text) {
+  convStopRec(); clearTimeout(CONV.timer);
+  if (CONV.state !== "speaking") CONV.resume = CONV.state === "sleeping" ? "sleeping" : "listening";
+  CONV.curU = u; CONV.speaking = true; convSet("speaking");
+  u.onend = u.onerror = () => convSpoke(u);
+  clearTimeout(CONV.safety); CONV.safety = setTimeout(() => convSpoke(u), 4000 + text.length * 90);  // onend can go missing
+  convStartBarge();
+}
+function convSpoke(u) {
+  if (CONV.curU !== u) return;
+  CONV.curU = null; CONV.speaking = false; clearTimeout(CONV.safety); convStopBarge();
+  if (!CONV.on) return;
+  if (CONV.resume === "sleeping") convSleep(true); else convListen();
+}
+function convInterrupt() {
+  if (!CONV.speaking) return;
+  const u = CONV.curU; speechSynthesis.cancel(); convSpoke(u);
+}
+
+function convListen() {
+  if (!CONV.on) return;
+  convSet("listening");
+  if (!convMicOn()) return;
+  convStartRec(); convArmSilence();
+}
+function convArmSilence() {
+  clearTimeout(CONV.timer);
+  CONV.timer = setTimeout(() => {
+    if (CONV.state !== "listening") return;
+    if (++CONV.empty >= 2) convSleep(); else convArmSilence();
+  }, 8000);
+}
+function convSleep(quiet) {
+  clearTimeout(CONV.timer); CONV.empty = 0; convSet("sleeping");
+  if (!quiet) bot("I'll wait here. Say “Hey Volt” when you need me.");
+  if (convMicOn()) convStartRec();
+}
+function convStop() {
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  CONV.curU = null; CONV.speaking = false; clearTimeout(CONV.safety); convStopBarge();
+  bot("OK, paused. Say “Hey Volt” when you need me.");
+  convSleep(true);
+}
+function convWake(rest) {
+  CONV.empty = 0;
+  if (rest) convTurn(rest); else { convSet("listening"); convReply("Yes?"); }
+}
+
+// one recognizer, continuous, restarted whenever the browser ends it (it stops by itself every so often)
+function convStartRec() {
+  if (!SR || CONV.rec) return;
+  const rec = new SR(); CONV.rec = rec;
+  rec.lang = "en-IN"; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+  rec.onresult = (e) => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i], alt = r[0];
+      if (!r.isFinal) { if (CONV.state === "listening") { convArmSilence(); showReply("me", alt.transcript + "…"); } continue; }
+      convHeard(alt.transcript, alt.confidence);
+    }
+  };
+  rec.onerror = (e) => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "audio-capture") {
+      CONV.blocked = true; convStopRec();
+      convReply(e.error === "audio-capture" ? "I can't find a microphone. You can type to me instead."
+        : "The microphone is blocked. Allow it in the browser's site settings, or type to me instead.");
+    } else if (e.error === "network") {
+      CONV.netFail = (CONV.netFail || 0) + 1;
+      if (CONV.netFail === 2) { bot("Voice recognition needs the internet, and I've lost the connection. Type to me, or I'll keep trying."); }
+    }
+  };
+  rec.onend = () => {
+    if (CONV.rec === rec) CONV.rec = null;
+    if (CONV.on && (CONV.state === "listening" || CONV.state === "sleeping") && convMicOn())
+      setTimeout(convStartRec, CONV.netFail ? Math.min(8000, 1000 * CONV.netFail) : 250);
+  };
+  rec.onstart = () => { CONV.netFail = 0; };
+  try { rec.start(); } catch (_) { CONV.rec = null; }
+}
+function convStopRec() { const r = CONV.rec; CONV.rec = null; if (r) { try { r.abort(); } catch (_) {} } }
+
+function convHeard(text, confidence) {
+  if (VOLT.ignoreReason({ text, confidence, botSpeaking: CONV.speaking })) return;
+  const d = VOLT.decide(text, CONV.state);
+  if (d.action === "stop") convStop();
+  else if (d.action === "wake") convWake(d.text);
+  else if (d.action === "turn" && CONV.state === "listening") convTurn(d.text);
+}
+
+// typed text in conversation mode: the same stop / wake words work; typing while asleep wakes Volt
+function convTyped(t) {
+  const sleeping = CONV.state === "sleeping", d = VOLT.decide(t, sleeping ? "sleeping" : "listening");
+  if (d.action === "stop") convStop();
+  else if (d.action === "wake") convWake(d.text);
+  else if (sleeping) convWake(t);
+  else if (d.action === "ignore") convReply("Yes?");
+  else convTurn(d.text);
+}
+
+// the app state the LLM may talk about: it must not invent anything that isn't here
+function convAppState() {
+  const v = vehicle(), soc = S.mode === "trip" ? TRIP.soc : S.mode === "live" ? LIVE.soc : (S.tel ? S.tel.soc : +$("soc").value);
+  const wh = whAt(v, TRIP.kmh || 50, $("acOn").checked), p = TRIP.plan;
+  const st = { mode: S.mode, car: v.name, battery_pct_estimated: Math.round(soc), reserve_pct: +$("reserve").value,
+    range_km_before_reserve_estimated: Math.max(0, Math.round((soc - +$("reserve").value) / 100 * v.battery_kwh * 1000 / wh)),
+    preference: S.preset, ride_active: !!TRIP.active };
+  if (p) {
+    st.destination = p.destination.name;
+    st.remaining_km = p.route.remaining_km; st.remaining_min = p.route.remaining_min;
+    st.arrival = p.arrival ? { clock: p.arrival.clock, battery_pct: Math.round(p.arrival.pct) } : null;
+    st.rerouted = !!p.route.rerouted;
+    st.charging_stops = p.stops.slice(0, 3).map((s) => ({ name: s.station.name, km_from_here: Math.round(s.km_from_here != null ? s.km_from_here : s.along_km),
+      charge_to_pct: s.charge_to_pct, arrive_with_pct: s.arrival_pct != null ? Math.round(s.arrival_pct) : undefined }));
+    st.next_stop = st.charging_stops[0] || "none needed";
+    if (p.destination_candidates && p.destination_candidates.length > 1) st.route_options = p.destination_candidates.slice(0, 3).map((c) => c.name);
+  }
+  if (S.mode === "live" && S.rec && S.rec.best) st.nearest_charger = { name: S.rec.best.name, road_km: S.rec.best.road_km };
+  return st;
+}
+
+async function convTurn(text) {
+  if (!CONV.on || CONV.busy) return;
+  CONV.busy = true; CONV.empty = 0; clearTimeout(CONV.timer); convStopRec(); convSet("thinking");
+  try {
+    if (!navigator.onLine) { bubble("me", text); convReply("I'm offline right now, so I can't plan or look anything up. I'll be here when the connection is back."); return; }
+    CONV.capture = [];
+    try { await handleUtterance(text); } catch (_) {}            // the existing logic applies the change
+    const applied = (CONV.capture || []).join(" "); CONV.capture = null;
+    let reply = applied;
+    try { const r = await api("/api/chat", { text, applied, state: convAppState() }, { timeout: 7000, retries: 0 }); reply = r.reply || applied; }
+    catch (_) {}                                                   // no network / server error: the rule reply
+    convReply(reply || "Sorry, I didn't catch that. Could you say it again?");
+  } finally { CONV.capture = null; CONV.busy = false; }
+}
+
+// best-effort barge-in: while Volt speaks, a loud voice for ~300 ms cancels the speech (echo cancellation on).
+// The mic stream is opened only while speaking, so it never fights the speech recognizer for the microphone.
+async function convStartBarge() {
+  if (!convMicOn() || !navigator.mediaDevices || CONV.barge) return;
+  const b = CONV.barge = { loud: 0, base: 0, n: 0 };
+  try {
+    b.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (CONV.barge !== b) { b.stream.getTracks().forEach((t) => t.stop()); return; }
+    b.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const an = b.ctx.createAnalyser(); an.fftSize = 1024; b.ctx.createMediaStreamSource(b.stream).connect(an);
+    const buf = new Float32Array(an.fftSize);
+    b.iv = setInterval(() => {
+      an.getFloatTimeDomainData(buf);
+      let sum = 0; for (const x of buf) sum += x * x;
+      const rms = Math.sqrt(sum / buf.length);
+      if (b.n < 8) { b.base = (b.base * b.n + rms) / (b.n + 1); b.n++; return; }   // first 400 ms: the room + Volt's echo
+      b.loud = rms > Math.max(0.06, b.base * 3) ? b.loud + 50 : 0;
+      if (b.loud >= 300) convInterrupt();
+    }, 50);
+  } catch (e) {
+    if (CONV.barge === b) CONV.barge = null;
+    if (e && e.name === "NotAllowedError") CONV.blocked = true;
+  }
+}
+function convStopBarge() {
+  const b = CONV.barge; CONV.barge = null;
+  if (!b) return;
+  clearInterval(b.iv);
+  if (b.stream) b.stream.getTracks().forEach((t) => t.stop());
+  if (b.ctx) b.ctx.close().catch(() => {});
+}
 
 // intent parser (server) → update settings → act
 const CTX = { awaiting: null, pending: null };
