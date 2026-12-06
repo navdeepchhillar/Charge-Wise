@@ -189,6 +189,23 @@ def _needs_ai(r: Dict) -> bool:
     return "destination" not in r["slots"] and words >= 6 and bool(_PLACE_HINT.search(r["normalized"]))
 
 
+class ChatIn(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+    applied: str = Field("", max_length=1500, description="what the app just did / its rule-based reply")
+    state: Optional[Dict] = Field(None, description="battery, range, destination, route options, next stop, rerouted")
+
+
+@app.post("/api/chat")
+def chat(body: ChatIn):
+    """Conversation mode ("Volt"): a reply of at most 2 sentences from the free LLM, using only facts in `state`.
+    No key, a 6 s timeout or a 429 -> the rule-based reply (`applied`) so the mode keeps working."""
+    state = body.state if body.state and len(json.dumps(body.state)) <= 4000 else {}
+    reply = llm.chat(body.text, body.applied, state)
+    if reply:
+        return {"reply": reply, "source": "ai"}
+    return {"reply": body.applied or "Sorry, I didn't catch that. Could you say it again?", "source": "rules"}
+
+
 @app.get("/api/geocode")
 def geocode_place(q: str = Query(min_length=2, max_length=200), lat: Optional[float] = Query(None, ge=-90, le=90),
                   lng: Optional[float] = Query(None, ge=-180, le=180)):
