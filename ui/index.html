@@ -2035,6 +2035,7 @@ async function serverAudio(text) {
     return URL.createObjectURL(await r.blob());
   } finally { clearTimeout(t); }
 }
+const SERVER_VOICE = false;
 function speakNow(text) {
   VOICE.cur = null; stopSpeech();                  // the new reply replaces the old one (no "ended" for the old one)
   const gen = VOICE.gen, u = { text, onend: null, onerror: null };   // a speech handle, like SpeechSynthesisUtterance
@@ -2042,7 +2043,8 @@ function speakNow(text) {
   if (CONV.on) convSpeaking(u, text);              // conversation mode: pause the recognizer while Chiku talks
   const done = () => { if (VOICE.cur === u) VOICE.cur = null; if (u.onend) u.onend(); };
   const browser = () => { if (gen === VOICE.gen) browserSpeak(text, done, gen); };
-  if ((VOICE.serverOff || 0) > Date.now()) { browser(); return; }
+  // the device's own voice (free, instant). The paid server voice is off: set SERVER_VOICE = true to try it again.
+  if (!SERVER_VOICE || (VOICE.serverOff || 0) > Date.now()) { browser(); return; }
   serverAudio(text).then((url) => {
     if (gen !== VOICE.gen) { URL.revokeObjectURL(url); return; }
     const a = VOICE.audio || (VOICE.audio = new Audio());
