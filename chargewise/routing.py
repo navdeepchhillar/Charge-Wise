@@ -85,7 +85,79 @@ def _route_from_osrm(j: Dict) -> Dict:
         dist = [x * r["distance"] / 1000 / tot for x in seg]
         dur = [x * r["duration"] / tot * 1000 for x in dist]
     speeds = [min(140.0, max(5.0, d / (t / 3600))) if t > 0 else 50.0 for d, t in zip(dist, dur)]
-    return {"points": pts, "dist_km": dist, "speed_kmh": speeds, "source": "osrm"}
+    return {"points": pts, "dist_km": dist, "speed_kmh": speeds, "source": "osrm", "steps": steps_from_osrm(r)}
+
+
+def _ord(n: int) -> str:
+    return {1: "1st", 2: "2nd", 3: "3rd"}.get(n, f"{n}th")
+
+
+def step_text(m: Dict, name: str, ref: str, dest: str = "") -> str:
+    """Plain-English turn instruction for one OSRM maneuver, like Google Maps."""
+    t, mod = m.get("type", ""), (m.get("modifier") or "").replace("sharp ", "sharp ").strip()
+    road = name or ref
+    on = f" onto {road}" if road else ""
+    side = mod if mod in ("left", "right") else ""
+    if t == "depart":
+        return f"Head {_compass(m.get('bearing_after', 0))}" + (f" on {road}" if road else "")
+    if t == "arrive":
+        return "Arrive at " + (dest or "your destination") + (f", on the {side}" if side else "")
+    if t in ("roundabout", "rotary", "roundabout turn"):
+        n = m.get("exit")
+        return f"At the roundabout, take the {_ord(n)} exit{on}" if n else f"Go through the roundabout{on}"
+    if t == "exit roundabout" or t == "exit rotary":
+        return f"Exit the roundabout{on}"
+    if t in ("merge",):
+        return f"Merge{(' ' + mod) if mod else ''}{on}"
+    if t in ("on ramp",):
+        return f"Take the ramp{(' on the ' + side) if side else ''}{on}"
+    if t in ("off ramp",):
+        return f"Take the exit{(' on the ' + side) if side else ''}{on}"
+    if t == "fork":
+        return f"Keep {side or 'straight'} at the fork{on}"
+    if t == "end of road":
+        return f"At the end of the road, turn {side or mod}{on}"
+    if mod in ("uturn",):
+        return f"Make a U-turn{on}"
+    if mod == "straight" or not mod:
+        return f"Continue straight{on}" if t != "new name" else f"Continue{on}"
+    if t in ("continue", "new name") and mod.startswith("slight"):
+        return f"Keep {side or mod.split()[-1]}{on}"
+    return f"Turn {mod}{on}"
+
+
+def _compass(b: float) -> str:
+    return ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"][int((b + 22.5) % 360 // 45)]
+
+
+def steps_from_osrm(r: Dict) -> List[Dict]:
+    """Turn-by-turn list: where each maneuver is (lat,lng and km from the start), what to do, and how far
+    the stretch after it runs. Tiny 'new name' steps are folded into the one before."""
+    out: List[Dict] = []
+    at = 0.0
+    legs = r.get("legs") or []
+    for li, leg in enumerate(legs):
+        for st in leg.get("steps") or []:
+            m = st.get("maneuver") or {}
+            t = m.get("type", "")
+            if t == "arrive" and li < len(legs) - 1:
+                t, text = "waypoint", "Arrive at your charging stop"
+            elif t == "depart" and li > 0:
+                at += st.get("distance", 0) / 1000
+                continue
+            else:
+                text = step_text(m, st.get("name", ""), st.get("ref", ""))
+            km = st.get("distance", 0) / 1000
+            lng, lat = (m.get("location") or [0, 0])[:2]
+            if out and (t in ("exit roundabout", "exit rotary") or
+                        (t in ("new name", "continue") and m.get("modifier") in (None, "straight"))):
+                out[-1]["km"] = round(out[-1]["km"] + km, 3); at += km
+                continue
+            out.append({"text": text, "type": t, "modifier": m.get("modifier") or "", "road": st.get("name") or st.get("ref") or "",
+                        "lat": round(lat, 6), "lng": round(lng, 6), "at_km": round(at, 3), "km": round(km, 3),
+                        "min": round(st.get("duration", 0) / 60, 1)})
+            at += km
+    return out
 
 
 def straight_route(a: Tuple[float, float], b: Tuple[float, float]) -> Dict:
@@ -106,21 +178,21 @@ def _turn_deg(a, b, c) -> float:
     return 360 - d if d > 180 else d
 
 
-def compact(route: Dict, step_km: float = 0.5, max_points: int = 4000) -> Dict:
+def compact(route: Dict, step_km: float = 0.12, max_points: int = 5000) -> Dict:
     """Merge tiny segments so the route is light enough to send to the browser and back (keeps speeds).
     Bends are kept (any turn over 12°), so the drawn line and the simulated drive follow the road instead of
     cutting across corners; only long straight stretches are thinned."""
     pts_in = route["points"]
     total = sum(route["dist_km"])
     step = max(step_km, total / max_points)
-    min_bend_km = max(0.02, total / max_points / 2)
+    min_bend_km = max(0.005, total / max_points / 2)
     n = len(pts_in)
     while True:
         pts, dist, spd = [pts_in[0]], [], []
         acc_d = acc_t = 0.0
         for i, (p, d, s) in enumerate(zip(pts_in[1:], route["dist_km"], route["speed_kmh"]), start=1):
             acc_d += d; acc_t += d / max(s, 1.0)
-            bend = i < n - 1 and acc_d >= min_bend_km and _turn_deg(pts[-1], p, pts_in[i + 1]) > 12
+            bend = i < n - 1 and acc_d >= min_bend_km and _turn_deg(pts[-1], p, pts_in[i + 1]) > 3
             if acc_d >= step or bend:
                 pts.append(p); dist.append(acc_d); spd.append(acc_d / acc_t if acc_t else 50.0)
                 acc_d = acc_t = 0.0
@@ -129,7 +201,8 @@ def compact(route: Dict, step_km: float = 0.5, max_points: int = 4000) -> Dict:
         if len(pts) <= max_points:
             break
         min_bend_km *= 2; step *= 1.5
-    return {"points": pts, "dist_km": dist, "speed_kmh": [round(x, 1) for x in spd], "source": route["source"]}
+    return {"points": pts, "dist_km": dist, "speed_kmh": [round(x, 1) for x in spd], "source": route["source"],
+            "steps": route.get("steps", [])}
 
 
 def drive_route(a: Tuple[float, float], b: Tuple[float, float]) -> Tuple[Dict, Optional[str]]:
@@ -143,7 +216,7 @@ def drive_route_via(points: List[Tuple[float, float]]) -> Tuple[Dict, Optional[s
     url = f"{OSRM_URL}/route/v1/driving/{coords}"
     try:
         res = net.get_json(url, params={"overview": "full", "geometries": "geojson", "annotations": "distance,duration",
-                                        "steps": "false", "alternatives": "false"}, ttl=ROUTE_TTL_S, timeout=12, retries=1)
+                                        "steps": "true", "alternatives": "false"}, ttl=ROUTE_TTL_S, timeout=12, retries=1)
         if res.data.get("code") != "Ok" or not res.data.get("routes"):
             raise net.UpstreamError("osrm", str(res.data.get("code")))
         out = compact(_route_from_osrm(res.data))
