@@ -275,7 +275,30 @@ details.more>summary small{color:var(--muted);font-weight:400;margin-left:4px}
 details.about{border-top:0;margin-top:0;padding-top:6px}
 details.about section{margin:6px 0 10px}
 #tripReply{display:none!important}               /* the reply lives in the Chiku card now */
-@media (prefers-reduced-motion:reduce){.volt-orb *{animation:none!important}}
+/* Chiku's look: soft pink → lavender, glowing animated border */
+.volt-hero{border:3px solid transparent;
+  background:linear-gradient(135deg,#f472b6 0%,#e0458f 35%,#b03bc4 72%,#8b5cf6 100%) padding-box,
+    linear-gradient(120deg,#ffd1e8,#f9a8d4,#e9d5ff,#c4b5fd,#fbcfe8,#ffd1e8) border-box;
+  background-size:100% 100%,300% 300%;animation:chikuBorder 6s ease infinite;
+  box-shadow:0 10px 32px rgba(236,72,153,.35),0 0 18px rgba(244,114,182,.35)}
+.volt-hero::after{content:"✦";position:absolute;top:8px;right:46px;color:#fff;opacity:.85;font-size:14px;animation:chikuTwinkle 2.4s ease-in-out infinite}
+@keyframes chikuBorder{0%,100%{background-position:0 0,0% 50%}50%{background-position:0 0,100% 50%}}
+@keyframes chikuTwinkle{50%{opacity:.25;transform:scale(.7) rotate(20deg)}}
+.orb-core{color:#db2777;box-shadow:0 6px 20px rgba(219,39,119,.35),0 0 0 4px rgba(255,255,255,.45)}
+.ring{border-color:rgba(255,255,255,.85)}
+.volt-orb[data-s=listening] .orb-core{background:#ec4899}
+.volt-orb[data-s=speaking] .orb-core{background:#a855f7}
+.volt-orb[data-s=speaking] .ring{border-color:#f5d0fe}
+.volt-orb[data-s=thinking] .orb-core{background:conic-gradient(from 0deg,#f472b6,#fbcfe8,#c084fc,#f472b6)}
+.volt-orb[data-s=sleeping] .orb-core{color:#be185d;background:#fce7f3}
+.volt-text b{font-size:19px;text-shadow:0 1px 6px rgba(157,23,77,.25)}
+.volt-say{background:rgba(70,10,60,.2);border:1px solid rgba(255,255,255,.35);color:#fff;text-shadow:0 1px 2px rgba(157,23,77,.2)}
+.volt-say.me{background:rgba(131,24,67,.18)}
+.volt-end{background:rgba(255,255,255,.3)}
+.conv-btn.on{background:#ec4899}
+.conv-state[data-s=listening]{background:#ec4899;border-color:#ec4899}
+.conv-state[data-s=speaking]{background:#a855f7;border-color:#a855f7}
+@media (prefers-reduced-motion:reduce){.volt-orb *,.volt-hero,.volt-hero::after{animation:none!important}}
 </style>
 </head>
 <body>
