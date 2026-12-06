@@ -276,59 +276,16 @@ details.more[open]>summary::after{transform:rotate(180deg)}
 details.more>summary small{color:var(--muted);font-weight:400;margin-left:4px}
 details.about{border-top:0;margin-top:0;padding-top:6px}
 details.about section{margin:6px 0 10px}
-#tripReply{display:none!important}               /* the reply lives in the Chiku card now */
-/* ── Welcome screen: 3D floating EV chargers ── */
-.welcome{position:fixed;inset:0;z-index:2000;overflow:hidden;display:grid;place-items:center;color:#fff;
-  background:radial-gradient(120% 90% at 50% 0%,#3b1d6e 0%,#1b1440 45%,#0b1026 100%);transition:opacity .6s,transform .6s}
-.welcome.bye{opacity:0;transform:scale(1.06);pointer-events:none}
-.w-sky{position:absolute;inset:0;background:radial-gradient(40% 30% at 20% 20%,rgba(236,72,153,.35),transparent 70%),
-  radial-gradient(40% 30% at 85% 25%,rgba(52,211,153,.28),transparent 70%)}
-.w-stage{position:absolute;inset:0;perspective:900px;transform-style:preserve-3d}
-.w-floor{position:absolute;left:-50%;right:-50%;bottom:-30%;height:80%;transform:rotateX(72deg);transform-origin:50% 100%;
-  background-image:linear-gradient(rgba(167,139,250,.55) 2px,transparent 2px),linear-gradient(90deg,rgba(244,114,182,.45) 2px,transparent 2px);
-  background-size:80px 80px;animation:wRoad 2.5s linear infinite;mask-image:linear-gradient(to top,#000 30%,transparent 95%)}
-@keyframes wRoad{to{background-position:0 80px,0 0}}
-.w-ch{position:absolute;width:120px;transform-style:preserve-3d;filter:drop-shadow(0 18px 24px rgba(0,0,0,.45)) drop-shadow(0 0 18px rgba(52,211,153,.35));
-  animation:wFloat 6s ease-in-out infinite}
-.w-ch svg{width:100%;height:auto;display:block}
-.w-ch .led{animation:wLed 1.4s ease-in-out infinite}
-.c1{left:6%;top:18%;--r:-24deg;--z:-120px;width:110px}
-.c2{right:7%;top:14%;--r:26deg;--z:-60px;width:130px;animation-delay:-1.5s}
-.c3{left:16%;bottom:8%;--r:18deg;--z:80px;width:150px;animation-delay:-3s}
-.c4{right:15%;bottom:10%;--r:-20deg;--z:40px;width:140px;animation-delay:-2s}
-.c5{left:47%;top:6%;--r:8deg;--z:-260px;width:80px;opacity:.7;animation-delay:-4s}
-@keyframes wFloat{0%,100%{transform:translateZ(var(--z)) rotateY(var(--r)) translateY(0)}50%{transform:translateZ(var(--z)) rotateY(calc(var(--r) * -1)) translateY(-18px)}}
-@keyframes wLed{50%{fill:#e7c766}}
-.w-sparks i{position:absolute;bottom:-10px;width:6px;height:6px;border-radius:50%;background:#fbcfe8;box-shadow:0 0 12px #f472b6;animation:wSpark 7s linear infinite}
-.w-sparks i:nth-child(1){left:10%}.w-sparks i:nth-child(2){left:25%;animation-delay:-2s}.w-sparks i:nth-child(3){left:40%;animation-delay:-4s;background:#a7f3d0;box-shadow:0 0 12px #34d399}
-.w-sparks i:nth-child(4){left:55%;animation-delay:-1s}.w-sparks i:nth-child(5){left:70%;animation-delay:-5s;background:#ddd6fe;box-shadow:0 0 12px #a78bfa}
-.w-sparks i:nth-child(6){left:85%;animation-delay:-3s}.w-sparks i:nth-child(7){left:33%;animation-delay:-6s}.w-sparks i:nth-child(8){left:92%;animation-delay:-2.5s;background:#a7f3d0}
-@keyframes wSpark{from{transform:translateY(0);opacity:0}10%{opacity:1}to{transform:translateY(-105vh);opacity:0}}
-.w-card{position:relative;z-index:2;text-align:center;max-width:420px;margin:16px;padding:30px 26px 22px;border-radius:26px;
-  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  box-shadow:0 20px 60px rgba(0,0,0,.45),0 0 40px rgba(236,72,153,.25)}
-.w-logo{width:64px;height:64px;margin:0 auto 10px;border-radius:20px;display:grid;place-items:center;font-size:32px;
-  background:linear-gradient(135deg,#34d399,#0ea5e9);box-shadow:0 0 30px rgba(52,211,153,.6)}
-.w-card h1{margin:0;font-size:34px;letter-spacing:-.5px}
-.w-card p{margin:10px 0 20px;font-size:15.5px;line-height:1.5;opacity:.92}
-.w-card p b{color:#f9a8d4}
-.w-go{font:inherit;font-size:17px;font-weight:700;color:#fff;border:0;border-radius:999px;padding:15px 30px;cursor:pointer;
-  background:linear-gradient(135deg,#f472b6,#a855f7);box-shadow:0 10px 30px rgba(236,72,153,.5);animation:wPulse 2.2s ease-in-out infinite;transition:transform .15s}
-.w-go:hover{transform:translateY(-2px) scale(1.03)} .w-go:active{transform:scale(.97)}
-.w-go span{display:inline-block;margin-left:6px;transition:transform .2s} .w-go:hover span{transform:translateX(4px)}
-@keyframes wPulse{50%{box-shadow:0 10px 40px rgba(236,72,153,.8),0 0 0 8px rgba(244,114,182,.15)}}
-.w-card small{display:block;margin-top:14px;opacity:.7;font-size:12px}
-@media (max-width:600px){.c1{left:-4%;width:80px}.c2{right:-4%;width:90px}.c3{left:2%;width:100px}.c4{right:2%;width:100px}.c5{display:none}.w-card h1{font-size:28px}}
-@media (prefers-reduced-motion:reduce){.welcome *{animation:none!important}}
-/* Chiku's look: soft pink → lavender, glowing animated border */
+#tripReply{display:none!important}               /* the reply lives in the Evani card now */
+/* Evani's look: soft pink → lavender, glowing animated border */
 .volt-hero{border:3px solid transparent;
   background:linear-gradient(135deg,#f472b6 0%,#e0458f 35%,#b03bc4 72%,#8b5cf6 100%) padding-box,
     linear-gradient(120deg,#ffd1e8,#f9a8d4,#e9d5ff,#c4b5fd,#fbcfe8,#ffd1e8) border-box;
-  background-size:100% 100%,300% 300%;animation:chikuBorder 6s ease infinite;
+  background-size:100% 100%,300% 300%;animation:evaniBorder 6s ease infinite;
   box-shadow:0 10px 32px rgba(236,72,153,.35),0 0 18px rgba(244,114,182,.35)}
-.volt-hero::after{content:"✦";position:absolute;top:8px;right:46px;color:#fff;opacity:.85;font-size:14px;animation:chikuTwinkle 2.4s ease-in-out infinite}
-@keyframes chikuBorder{0%,100%{background-position:0 0,0% 50%}50%{background-position:0 0,100% 50%}}
-@keyframes chikuTwinkle{50%{opacity:.25;transform:scale(.7) rotate(20deg)}}
+.volt-hero::after{content:"✦";position:absolute;top:8px;right:46px;color:#fff;opacity:.85;font-size:14px;animation:evaniTwinkle 2.4s ease-in-out infinite}
+@keyframes evaniBorder{0%,100%{background-position:0 0,0% 50%}50%{background-position:0 0,100% 50%}}
+@keyframes evaniTwinkle{50%{opacity:.25;transform:scale(.7) rotate(20deg)}}
 .orb-core{color:#db2777;box-shadow:0 6px 20px rgba(219,39,119,.35),0 0 0 4px rgba(255,255,255,.45)}
 .ring{border-color:rgba(255,255,255,.85)}
 .volt-orb[data-s=listening] .orb-core{background:#ec4899}
@@ -369,7 +326,7 @@ input[type=range]{accent-color:#0b6e4f}
 .alert.ok{background:#e4f1ea;color:#0a4d37;border:1px solid #cfe5d8}
 .battery i{background:linear-gradient(90deg,#0b6e4f,#14a06f)}
 .chat-banner{border-color:var(--line)!important;background:var(--panel)!important}
-/* Chiku card: deep emerald with a shimmering gold border */
+/* Evani card: deep emerald with a shimmering gold border */
 .volt-hero{background:linear-gradient(140deg,#0f7a57 0%,#0a5a41 45%,#063f2e 100%) padding-box,
     linear-gradient(120deg,#8a6d12,#e7c766,#fff2c2,#c9a227,#8a6d12) border-box;
   background-size:100% 100%,300% 300%;box-shadow:0 12px 34px rgba(6,63,46,.35),0 0 22px rgba(201,162,39,.25)}
@@ -389,43 +346,166 @@ input[type=range]{accent-color:#0b6e4f}
 .conv-btn.on{background:#c9a227}
 .conv-state[data-s=listening]{background:#c9a227;border-color:#c9a227}
 .conv-state[data-s=speaking]{background:#0b6e4f;border-color:#0b6e4f}
-/* Welcome screen in emerald + gold */
-.welcome{background:radial-gradient(120% 90% at 50% 0%,#0f5a42 0%,#073a2b 45%,#03170f 100%)}
-.w-sky{background:radial-gradient(40% 30% at 20% 20%,rgba(212,175,55,.22),transparent 70%),radial-gradient(40% 30% at 85% 25%,rgba(20,160,111,.25),transparent 70%)}
-.w-floor{background-image:linear-gradient(rgba(212,175,55,.5) 2px,transparent 2px),linear-gradient(90deg,rgba(212,175,55,.3) 2px,transparent 2px)}
-.w-ch{filter:drop-shadow(0 18px 24px rgba(0,0,0,.5)) drop-shadow(0 0 16px rgba(212,175,55,.35))}
-.w-sparks i,.w-sparks i:nth-child(3),.w-sparks i:nth-child(5),.w-sparks i:nth-child(8){background:#f3dc8c;box-shadow:0 0 12px #d4af37}
-.w-card{background:rgba(6,40,30,.45);border:1px solid rgba(231,199,102,.45);box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 40px rgba(212,175,55,.18)}
-.w-logo{background:linear-gradient(135deg,#0f7a57,#063f2e);border:1.5px solid #d4af37;box-shadow:0 0 30px rgba(212,175,55,.45)}
-.w-card h1{font-family:"Cormorant Garamond",Georgia,serif;font-size:46px;font-weight:700;color:#f3dc8c;letter-spacing:.5px}
-.w-card p b{color:#f3dc8c}
-.w-go{background:linear-gradient(135deg,#e7c766,#c9a227 50%,#a7841b);color:#062a1f;box-shadow:0 10px 30px rgba(201,162,39,.45)}
-@keyframes wPulse{50%{box-shadow:0 10px 40px rgba(201,162,39,.7),0 0 0 8px rgba(231,199,102,.15)}}
 
-/* welcome: road with cars driving by, chargers that react */
-.w-road{position:absolute;left:0;right:0;bottom:0;height:110px;z-index:1;perspective:600px}
-.w-road::before{content:"";position:absolute;left:-10%;right:-10%;top:30px;height:64px;transform:rotateX(35deg);
-  background:linear-gradient(180deg,#0d1f18,#15322a);border-top:2px solid rgba(212,175,55,.6);border-bottom:2px solid rgba(212,175,55,.6);
-  box-shadow:0 0 30px rgba(212,175,55,.2)}
-.w-lane{position:absolute;left:-10%;right:-10%;top:60px;height:4px;transform:rotateX(35deg);
-  background:repeating-linear-gradient(90deg,#e7c766 0 40px,transparent 40px 80px);animation:wLane .8s linear infinite;opacity:.8}
-@keyframes wLane{to{background-position:-80px 0}}
-.w-car{position:absolute;top:8px;width:150px;filter:drop-shadow(0 10px 10px rgba(0,0,0,.6));animation:wDrive 9s linear infinite}
-.w-car svg{width:100%;display:block}
-.w-car .hl{filter:drop-shadow(0 0 8px #fff6c9)}
-.w-car::after{content:"";position:absolute;right:-90px;top:36px;width:100px;height:22px;border-radius:50%;
-  background:radial-gradient(closest-side,rgba(255,246,201,.55),transparent)}
-.k2{width:130px;top:22px;animation-duration:12s;animation-delay:-5s}
-.k3{width:120px;top:-2px;animation-duration:15s;animation-delay:-10s;opacity:.85}
-@keyframes wDrive{from{transform:translateX(-220px)}to{transform:translateX(calc(100vw + 60px))}}
-.w-ch{cursor:pointer;transition:filter .3s}
-.w-ch:hover,.w-ch.zap{filter:drop-shadow(0 18px 24px rgba(0,0,0,.5)) drop-shadow(0 0 34px rgba(231,199,102,.85))}
-.w-ch.zap::after{content:"⚡";position:absolute;left:50%;top:-10px;font-size:34px;transform:translateX(-50%);animation:wZap .9s ease-out forwards}
-@keyframes wZap{from{opacity:1;transform:translate(-50%,0) scale(.6)}to{opacity:0;transform:translate(-50%,-60px) scale(1.4)}}
-.w-card{transition:transform .2s ease-out}
-@media (max-width:600px){.w-road{bottom:0}.w-car{width:110px}.k2{width:95px}.k3{width:85px}}
-.c3,.c4{bottom:15%}
-.w-card{margin-bottom:110px}
+
+/* ══ Welcome: premium product landing (emerald + gold, 3D charger) ══ */
+.welcome{position:fixed;inset:0;z-index:2000;overflow:hidden;color:#f5f1e3;font-family:Manrope,system-ui,sans-serif;
+  background:radial-gradient(90% 70% at 75% 40%,#0f5a42 0%,#073a2b 40%,#03140e 100%);transition:opacity .7s,transform .7s}
+.welcome.bye{opacity:0;transform:scale(1.04);pointer-events:none}
+.w-field{position:absolute;inset:0;width:100%;height:100%}
+.w-streaks i{position:absolute;left:-30%;height:1px;width:30%;background:linear-gradient(90deg,transparent,#e7c766,transparent);opacity:.5;animation:wStreak 5s linear infinite}
+.w-streaks i:nth-child(1){top:78%}.w-streaks i:nth-child(2){top:84%;animation-delay:-1.6s;animation-duration:4s}
+.w-streaks i:nth-child(3){top:90%;animation-delay:-3s;animation-duration:6s}.w-streaks i:nth-child(4){top:72%;animation-delay:-2.2s;opacity:.3}
+@keyframes wStreak{to{left:130%}}
+.w-grid{position:relative;z-index:2;height:100%;max-width:1180px;margin:0 auto;padding:40px 32px;display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:40px}
+.w-brand{display:inline-flex;align-items:center;gap:10px;font-family:"Cormorant Garamond",Georgia,serif;font-size:26px;font-weight:700;color:#f3dc8c;letter-spacing:.5px}
+.w-mark{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:18px;background:linear-gradient(135deg,#0f7a57,#063f2e);border:1px solid #d4af37}
+.w-copy h1{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;font-size:clamp(40px,5.4vw,68px);line-height:1.02;margin:26px 0 18px;letter-spacing:-.5px;color:#fbf7ea}
+.w-copy h1 em{font-style:italic;background:linear-gradient(90deg,#f3dc8c,#c9a227 60%,#fff2c2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.w-lead{font-size:17px;line-height:1.6;color:#cfe0d6;max-width:520px;margin:0 0 26px}
+.w-feats{list-style:none;padding:0;margin:0 0 30px;display:grid;gap:14px;max-width:520px}
+.w-feats li{display:grid;grid-template-columns:28px 1fr;column-gap:12px;align-items:start}
+.w-feats li::before{content:"";grid-row:span 2;width:22px;height:22px;margin-top:2px;border-radius:50%;border:1px solid #c9a227;
+  background:radial-gradient(circle,#e7c766 0 4px,transparent 5px)}
+.w-feats b{font-weight:600;color:#fbf7ea;font-size:15px} .w-feats span{color:#9fbdb0;font-size:13.5px}
+.w-go{font:inherit;font-size:16px;font-weight:700;letter-spacing:.3px;color:#062a1f;border:0;border-radius:14px;padding:16px 30px;cursor:pointer;
+  background:linear-gradient(135deg,#f3dc8c,#c9a227 55%,#a7841b);box-shadow:0 14px 34px rgba(201,162,39,.35),inset 0 1px 0 rgba(255,255,255,.5);transition:transform .2s,box-shadow .2s}
+.w-go:hover{transform:translateY(-2px);box-shadow:0 18px 44px rgba(201,162,39,.5),inset 0 1px 0 rgba(255,255,255,.5)}
+.w-go span{display:inline-block;margin-left:8px;transition:transform .2s}.w-go:hover span{transform:translateX(5px)}
+.w-note{display:block;margin-top:14px;color:#86a597;font-size:12.5px}
+/* 3D showcase */
+.w-show{height:100%;min-height:460px;perspective:1400px;display:grid;place-items:center}
+.w-scene{position:relative;width:340px;height:480px;transform-style:preserve-3d;transform:rotateX(6deg) rotateY(-22deg);transition:transform .25s ease-out}
+.w-halo{position:absolute;left:50%;top:46%;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;transform:translateZ(-160px);
+  background:radial-gradient(circle,rgba(201,162,39,.28),rgba(20,160,111,.12) 45%,transparent 70%);animation:wHalo 6s ease-in-out infinite}
+@keyframes wHalo{50%{transform:translateZ(-160px) scale(1.08);opacity:.8}}
+.w-pillar{--w:150px;--h:380px;--d:90px;position:absolute;left:50%;top:30px;width:var(--w);height:var(--h);margin-left:calc(var(--w) / -2);
+  transform-style:preserve-3d;animation:wSway 9s ease-in-out infinite}
+@keyframes wSway{0%,100%{transform:rotateY(-10deg)}50%{transform:rotateY(14deg)}}
+.fc{position:absolute;backface-visibility:hidden}
+.fc.front,.fc.back{width:var(--w);height:var(--h);border-radius:22px}
+.fc.front{transform:translateZ(calc(var(--d) / 2));background:linear-gradient(160deg,#24352d 0%,#111c17 55%,#0a120e 100%);
+  border:1px solid rgba(231,199,102,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 40px rgba(0,0,0,.5);display:flex;flex-direction:column;align-items:center;padding:22px 14px}
+.fc.back{transform:rotateY(180deg) translateZ(calc(var(--d) / 2));background:#0a120e}
+.fc.side{width:var(--d);height:var(--h);left:calc(var(--w) - var(--d) / 2);transform:rotateY(90deg);border-radius:14px;
+  background:linear-gradient(180deg,#1a2a22,#08100c);border:1px solid rgba(231,199,102,.25)}
+.fc.top{width:var(--w);height:var(--d);top:calc(var(--d) / -2);transform:rotateX(90deg);border-radius:20px;background:linear-gradient(90deg,#2a3c33,#16241d)}
+.w-scr{width:100%;border-radius:14px;padding:14px 10px 12px;background:radial-gradient(120% 90% at 50% 0%,#0f7a57,#052e22);border:1px solid rgba(231,199,102,.35);
+  box-shadow:0 0 24px rgba(20,160,111,.45);text-align:center}
+.w-ring{position:relative;width:96px;height:96px;margin:0 auto 8px}
+.w-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.w-ring circle{fill:none;stroke-width:7}.w-ring .trk{stroke:rgba(255,255,255,.12)}
+.w-ring .val{stroke:url(#wGold);stroke:#e7c766;stroke-linecap:round;stroke-dasharray:264;stroke-dashoffset:200;transition:stroke-dashoffset .4s}
+.w-ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:24px;font-weight:700;color:#fff;margin-top:-8px}
+.w-ring span{position:absolute;left:0;right:0;bottom:24px;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:#bfe3d1}
+.w-kw{font-size:11px;color:#e9dfbf;display:flex;align-items:center;justify-content:center;gap:6px}
+.w-kw i{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;animation:wBlink 1.6s infinite}
+@keyframes wBlink{50%{opacity:.3}}
+.w-led{width:70%;height:4px;margin:26px auto 0;border-radius:4px;background:linear-gradient(90deg,transparent,#e7c766,transparent);
+  box-shadow:0 0 14px #e7c766;animation:wLed2 2.4s ease-in-out infinite}
+@keyframes wLed2{50%{opacity:.35;transform:scaleX(.6)}}
+.w-logo2{margin-top:auto;font-family:"Cormorant Garamond",Georgia,serif;letter-spacing:.32em;font-size:11px;color:#c9a227}
+.w-cable{position:absolute;left:calc(var(--w) - 10px);top:120px;width:90px;height:220px;transform:translateZ(30px);overflow:visible}
+.w-cable path{fill:none;stroke:#0b1410;stroke-width:9;stroke-linecap:round}.w-cable rect{fill:#1d2a24;stroke:#c9a227;stroke-width:1.5}
+.w-base{position:absolute;left:50%;top:412px;width:260px;height:60px;margin-left:-130px;border-radius:50%;transform:rotateX(80deg) translateZ(-10px);
+  background:radial-gradient(closest-side,rgba(231,199,102,.45),rgba(231,199,102,.08) 60%,transparent);box-shadow:0 0 60px rgba(231,199,102,.25)}
+.w-tile{position:absolute;min-width:170px;padding:12px 14px;border-radius:16px;color:#f5f1e3;
+  background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.04));border:1px solid rgba(231,199,102,.35);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 18px 40px rgba(0,0,0,.35);animation:wTile 7s ease-in-out infinite}
+.w-tile small{display:block;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#c9a227}
+.w-tile b{display:block;font-size:19px;font-weight:700;margin:2px 0}.w-tile span{font-size:12px;color:#b9d3c7}
+.t1{left:-150px;top:70px;transform:translateZ(120px)}
+.t2{right:-120px;top:190px;transform:translateZ(160px);animation-delay:-2.3s}
+.t3{left:-60px;bottom:0;transform:translateZ(200px);animation-delay:-4.6s;max-width:250px}
+.t3 b{font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-size:20px;font-weight:600}
+.w-dot{float:right;width:10px;height:10px;margin:4px 0 0 8px;border-radius:50%;background:#e7c766;box-shadow:0 0 0 0 rgba(231,199,102,.7);animation:wMic 1.6s infinite}
+@keyframes wMic{70%{box-shadow:0 0 0 10px rgba(231,199,102,0)}}
+@keyframes wTile{50%{margin-top:-10px}}
+@media (max-width:900px){.w-grid{grid-template-columns:1fr;padding:28px 22px;overflow-y:auto;align-content:start}
+  .w-show{order:-1;min-height:330px;height:330px}.w-scene{transform:scale(.68) rotateX(6deg) rotateY(-22deg)}
+  .w-copy h1{margin-top:14px}.t1{left:-110px}.t2{right:-120px}.t3{left:-60px}}
+@media (prefers-reduced-motion:reduce){.welcome *{animation:none!important}}
+
+/* guided tour */
+.tour{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:1500;width:min(560px,calc(100vw - 24px));
+  background:linear-gradient(160deg,#0b4d39,#052e22);color:#f5f1e3;border:1px solid #c9a227;border-radius:18px;padding:14px 16px 12px;
+  box-shadow:0 18px 50px rgba(3,20,14,.45);animation:fadeUp .3s ease}
+.tour-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.tour-top b{font-family:"Cormorant Garamond",Georgia,serif;font-size:20px;color:#f3dc8c}
+.tour-top span{font-size:12px;color:#a9c7ba}
+.tour p{margin:6px 0 10px;font-size:14px;line-height:1.5}
+.tour-btns{display:flex;gap:8px;justify-content:flex-end}
+.tour .btn{background:transparent;color:#f3dc8c;border-color:rgba(231,199,102,.5)}
+.tour .btn.primary{flex:0 0 auto;background:linear-gradient(135deg,#f3dc8c,#c9a227);color:#062a1f;border-color:#c9a227}
+.tour-hi{position:relative;z-index:5;outline:3px solid #d4af37!important;outline-offset:4px;border-radius:14px;
+  box-shadow:0 0 0 9999px rgba(3,20,14,.0),0 0 26px rgba(212,175,55,.65)!important;animation:tourGlow 1.6s ease-in-out infinite}
+@keyframes tourGlow{50%{outline-color:#fff2c2;box-shadow:0 0 40px rgba(212,175,55,.85)}}
+
+/* ══ Inside UI polish (emerald + gold) ══ */
+aside{background:linear-gradient(180deg,#f4efe1,#f8f5ec 30%);border-right:1px solid #e3d9bd}
+.card{border-radius:20px;border:1px solid #e6dcc0;position:relative;box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 12px 30px rgba(6,63,46,.07)}
+.card::before{content:"";position:absolute;left:20px;right:20px;top:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#d4af37,transparent);opacity:.7}
+.card h3{display:flex;align-items:center;gap:8px}
+.card h3::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#e3d6ad,transparent)}
+.modes{background:#efe8d4;border:1px solid #e3d9bd;border-radius:14px;padding:5px}
+.modes button{font-size:13.5px;padding:9px 4px;color:#46584e;transition:background .2s,color .2s}
+.input,select,#askInput{border:1px solid #e0d6ba!important;border-radius:12px!important;background:#fffdf8!important;padding:10px 12px!important;
+  transition:border-color .2s,box-shadow .2s}
+.input:focus,select:focus,#askInput:focus{outline:none;border-color:#c9a227!important;box-shadow:0 0 0 3px rgba(201,162,39,.18)}
+label[for]{font-weight:600;letter-spacing:.04em;font-size:11px;text-transform:uppercase;color:#6b7a70;margin-top:12px}
+label[for] .val{font-size:13px;letter-spacing:0;text-transform:none}
+input[type=range]{-webkit-appearance:none;appearance:none;height:6px;border-radius:6px;background:linear-gradient(90deg,#0b6e4f,#c9a227);outline:none;margin:10px 0 6px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fffdf5;border:3px solid #0b6e4f;
+  box-shadow:0 2px 8px rgba(6,63,46,.35),0 0 0 3px rgba(212,175,55,.35);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fffdf5;border:3px solid #0b6e4f;box-shadow:0 0 0 3px rgba(212,175,55,.35)}
+.seg{border-radius:12px;background:#fffdf8}
+.seg button{padding:9px 2px;font-weight:600}
+.chip{border:1px solid #e0cf98;background:#fffaf0;color:#5b4a12;padding:5px 11px;font-size:12px;transition:all .2s}
+.chip:hover{background:#0b6e4f;color:#f3dc8c;border-color:#0b6e4f}
+.bub{font-size:13px;padding:8px 12px;border-radius:14px;line-height:1.45}
+.bub.bot{background:#e6f1ea;color:#0d3a2b;border-bottom-left-radius:4px}
+.bub.me{background:#f8edc8;color:#5b4a12;border-bottom-right-radius:4px}
+.btn{transition:transform .15s,box-shadow .2s,background .2s}
+.btn:hover{transform:translateY(-1px)}
+.mic-btn{border-color:#d9c58a!important;color:#6b5515}
+.alert{border-radius:16px}
+.dash{background:rgba(255,253,247,.94)!important;border:1px solid #e0cf98!important;border-radius:20px!important;
+  box-shadow:0 16px 40px rgba(6,63,46,.18)!important}
+.dash-top b{font-family:"Cormorant Garamond",Georgia,serif;font-size:30px!important;color:#063f2e}
+.g{background:#f4efe1;border:1px solid #ece2c6}
+.g b{font-family:"Cormorant Garamond",Georgia,serif;font-size:21px;color:#063f2e}
+.legend{background:rgba(255,253,247,.94);border:1px solid #e0cf98;border-radius:14px;padding:7px 12px;color:#3d4d44}
+.follow{background:#063f2e!important;color:#f3dc8c!important;border-color:#c9a227!important}
+.leaflet-bar a{background:#fffdf7;color:#063f2e;border-color:#e6dcc0!important}
+.leaflet-bar a:hover{background:#063f2e;color:#f3dc8c}
+.leaflet-bar{border:1px solid #d9c58a!important;border-radius:12px!important;overflow:hidden;box-shadow:0 6px 16px rgba(6,63,46,.15)!important}
+aside::-webkit-scrollbar{width:8px}aside::-webkit-scrollbar-thumb{background:#d9c58a;border-radius:8px}
+
+/* Evani mascot: a little charger with a face */
+.orb-core{background:radial-gradient(circle at 50% 35%,#fffdf5,#f1e6c4)!important;color:inherit!important;overflow:visible}
+.evani{width:48px!important;height:48px!important;overflow:visible;animation:evBob 3s ease-in-out infinite}
+@keyframes evBob{50%{transform:translateY(-2px)}}
+.ev-eye{fill:#063f2e;transform-box:fill-box;transform-origin:center;animation:evBlink 4.5s infinite}
+@keyframes evBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.ev-sleep,.ev-mouth{display:none}
+.ev-mouth{transform-box:fill-box;transform-origin:center}
+.volt-orb[data-s=speaking] .ev-smile{display:none}
+.volt-orb[data-s=speaking] .ev-mouth{display:block;animation:evTalk .28s ease-in-out infinite alternate}
+@keyframes evTalk{from{transform:scaleY(.35)}to{transform:scaleY(1.15)}}
+.volt-orb[data-s=listening] .ev-eye{animation:none;transform:scale(1.18)}
+.volt-orb[data-s=listening] .evani{animation:evLean 1.2s ease-in-out infinite}
+@keyframes evLean{50%{transform:rotate(-6deg)}}
+.volt-orb[data-s=thinking] .ev-eyes{transform:translate(2px,-2px);transition:transform .3s}
+.volt-orb[data-s=thinking] .evani{animation:evThink 1s ease-in-out infinite}
+@keyframes evThink{50%{transform:rotate(5deg)}}
+.volt-orb[data-s=sleeping] .ev-eyes{display:none}
+.volt-orb[data-s=sleeping] .ev-sleep{display:block}
+.volt-orb[data-s=sleeping] .evani{animation:evBob 4s ease-in-out infinite;opacity:.85}
+.volt-orb[data-s=sleeping]::after{content:"z";position:absolute;right:-4px;top:-6px;font:700 14px Manrope,sans-serif;color:#f3dc8c;animation:evZ 2s ease-in-out infinite}
+@keyframes evZ{from{opacity:0;transform:translate(0,4px)}50%{opacity:1}to{opacity:0;transform:translate(6px,-10px)}}
+.volt-orb[data-s=listening] .orb-core,.volt-orb[data-s=speaking] .orb-core,.volt-orb[data-s=thinking] .orb-core,.volt-orb[data-s=sleeping] .orb-core{background:radial-gradient(circle at 50% 35%,#fffdf5,#f1e6c4)!important}
+.volt-orb[data-s=listening] .orb-core{box-shadow:0 0 0 3px #e7c766,0 0 22px rgba(231,199,102,.8)}
+.volt-orb[data-s=speaking] .orb-core{box-shadow:0 0 0 3px #34d399,0 0 22px rgba(52,211,153,.7)}
 </style>
 </head>
 <body>
@@ -440,14 +520,26 @@ input[type=range]{accent-color:#0b6e4f}
 </header>
 <main>
   <aside>
-    <section class="volt-hero" aria-label="Talk to Chiku">
-      <button class="volt-orb" id="voltOrb" data-s="idle" aria-pressed="false" aria-label="Talk to Chiku">
+    <section class="volt-hero" aria-label="Talk to Evani">
+      <button class="volt-orb" id="voltOrb" data-s="idle" aria-pressed="false" aria-label="Talk to Evani">
         <span class="ring r1"></span><span class="ring r2"></span>
-        <span class="orb-core"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z" fill="currentColor"/></svg></span>
+        <span class="orb-core"><svg class="evani" viewBox="0 0 64 64" aria-hidden="true">
+          <path class="ev-plug" d="M28 4v7M36 4v7" stroke="#c9a227" stroke-width="3" stroke-linecap="round"/>
+          <rect x="24" y="9" width="16" height="6" rx="2" fill="#c9a227"/>
+          <rect x="10" y="14" width="44" height="40" rx="14" fill="#0b6e4f" stroke="#e7c766" stroke-width="2.5"/>
+          <rect x="16" y="20" width="32" height="24" rx="9" fill="#e9f7ef"/>
+          <g class="ev-eyes"><ellipse class="ev-eye" cx="25" cy="30" rx="3.2" ry="4"/><ellipse class="ev-eye" cx="39" cy="30" rx="3.2" ry="4"/>
+            <circle cx="26.2" cy="28.6" r="1.1" fill="#fff"/><circle cx="40.2" cy="28.6" r="1.1" fill="#fff"/></g>
+          <path class="ev-sleep" d="M21 31q4 3 8 0M35 31q4 3 8 0" stroke="#063f2e" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <circle cx="19.5" cy="36" r="2.4" fill="#f4a9b8" opacity=".7"/><circle cx="44.5" cy="36" r="2.4" fill="#f4a9b8" opacity=".7"/>
+          <path class="ev-smile" d="M27 37q5 4 10 0" stroke="#063f2e" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <ellipse class="ev-mouth" cx="32" cy="38.5" rx="3.4" ry="2.6" fill="#063f2e"/>
+          <path d="M30 47l-3 4h3l-1 3 4-5h-3l1-2z" fill="#e7c766"/>
+        </svg></span>
       </button>
       <div class="volt-text">
-        <b id="voltTitle">Talk to Chiku</b>
-        <span id="voltSub">Tap, then just speak. Chiku answers out loud.</span>
+        <b id="voltTitle">Talk to Evani</b>
+        <span id="voltSub">Tap, then just speak. Evani answers out loud.</span>
       </div>
       <button class="volt-end" id="voltEnd" hidden aria-label="End the conversation">✕</button>
       <div class="volt-say" id="voltSay" hidden></div>
@@ -459,7 +551,7 @@ input[type=range]{accent-color:#0b6e4f}
     </button>
     <section class="card assistant" aria-label="Voice assistant" id="chatCard" hidden>
       <div class="ask">
-        <button class="mic conv-btn" id="convBtn" title="Conversation with Chiku: hands-free, two-way" aria-label="Start or stop a conversation with Chiku" aria-pressed="false">💬</button>
+        <button class="mic conv-btn" id="convBtn" title="Conversation with Evani: hands-free, two-way" aria-label="Start or stop a conversation with Evani" aria-pressed="false">💬</button>
         <input type="text" id="askInput" autocomplete="off" placeholder="e.g. Going to Gurgaon sector 65, I have 25% battery" aria-label="Type a destination or command">
         <button class="btn small" id="askGo">Go</button>
       </div>
@@ -469,12 +561,14 @@ input[type=range]{accent-color:#0b6e4f}
       </div>
       <div class="ask-row conv-row">
         <label class="switch"><input type="checkbox" id="convMic" checked> 🎙 Mic in conversation</label>
-        <button class="conv-state" id="convState" data-s="idle" title="Tap while Chiku speaks to interrupt">Conversation off</button>
+        <button class="conv-state" id="convState" data-s="idle" title="Tap while Evani speaks to interrupt">Conversation off</button>
       </div>
       <div class="chips" id="examples">
         <button class="chip">Going to Mysore Palace, I have 30% battery</button>
         <button class="chip">Find the nearest charger</button>
         <button class="chip">Prefer cheapest, keep 15% reserve</button>
+        <button class="chip">Give me a tour</button>
+        <button class="chip">What's this app built with?</button>
         <button class="chip">Cancel everything</button>
       </div>
       <div class="convo" id="convo" aria-live="polite"></div>
@@ -549,7 +643,7 @@ input[type=range]{accent-color:#0b6e4f}
       </div>
       <div id="tripControls" hidden>
         <div class="controls"><button class="btn primary" id="planBtn">🧭 Plan trip</button>
-          <button class="btn mic-btn" id="micPlan" title="Speak instead of typing" aria-label="Speak a command">🎤 Speak</button>
+          <button class="btn mic-btn" id="micPlan" hidden title="Speak instead of typing" aria-label="Speak a command">🎤 Speak</button>
           </div>
         <div class="reply" id="tripReply" hidden></div>
       </div>
@@ -631,29 +725,46 @@ input[type=range]{accent-color:#0b6e4f}
   </div>
 </main>
 <div class="welcome" id="welcome" role="dialog" aria-modal="true" aria-labelledby="wTitle">
-  <div class="w-sky"></div>
-  <div class="w-stage" id="wStage">
-    <div class="w-floor"></div>
-    <div class="w-ch c1"><svg viewBox="0 0 120 200" aria-hidden="true"><defs><linearGradient id="cgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#e9dfbf"/></linearGradient><linearGradient id="cgS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a06f"/><stop offset="1" stop-color="#c9a227"/></linearGradient></defs><rect x="20" y="10" width="62" height="170" rx="14" fill="url(#cgB)"/><rect x="30" y="26" width="42" height="34" rx="6" fill="#0f172a"/><rect x="34" y="30" width="34" height="26" rx="4" fill="url(#cgS)" class="scr"/><path d="M52 34l-8 12h7l-3 9 10-13h-7l3-8z" fill="#fff"/><rect x="38" y="72" width="26" height="6" rx="3" fill="#cbd5e1"/><circle cx="51" cy="98" r="9" fill="#0f172a"/><circle cx="51" cy="98" r="4" fill="#34d399" class="led"/><path d="M82 110c22 6 26 30 14 46s-10 30 0 36" stroke="#1e293b" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="88" y="182" width="16" height="12" rx="3" fill="#1e293b"/><rect x="14" y="180" width="74" height="12" rx="4" fill="#94a3b8"/></svg></div>
-    <div class="w-ch c2"><svg viewBox="0 0 120 200" aria-hidden="true"><defs><linearGradient id="cgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#e9dfbf"/></linearGradient><linearGradient id="cgS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a06f"/><stop offset="1" stop-color="#c9a227"/></linearGradient></defs><rect x="20" y="10" width="62" height="170" rx="14" fill="url(#cgB)"/><rect x="30" y="26" width="42" height="34" rx="6" fill="#0f172a"/><rect x="34" y="30" width="34" height="26" rx="4" fill="url(#cgS)" class="scr"/><path d="M52 34l-8 12h7l-3 9 10-13h-7l3-8z" fill="#fff"/><rect x="38" y="72" width="26" height="6" rx="3" fill="#cbd5e1"/><circle cx="51" cy="98" r="9" fill="#0f172a"/><circle cx="51" cy="98" r="4" fill="#34d399" class="led"/><path d="M82 110c22 6 26 30 14 46s-10 30 0 36" stroke="#1e293b" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="88" y="182" width="16" height="12" rx="3" fill="#1e293b"/><rect x="14" y="180" width="74" height="12" rx="4" fill="#94a3b8"/></svg></div>
-    <div class="w-ch c3"><svg viewBox="0 0 120 200" aria-hidden="true"><defs><linearGradient id="cgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#e9dfbf"/></linearGradient><linearGradient id="cgS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a06f"/><stop offset="1" stop-color="#c9a227"/></linearGradient></defs><rect x="20" y="10" width="62" height="170" rx="14" fill="url(#cgB)"/><rect x="30" y="26" width="42" height="34" rx="6" fill="#0f172a"/><rect x="34" y="30" width="34" height="26" rx="4" fill="url(#cgS)" class="scr"/><path d="M52 34l-8 12h7l-3 9 10-13h-7l3-8z" fill="#fff"/><rect x="38" y="72" width="26" height="6" rx="3" fill="#cbd5e1"/><circle cx="51" cy="98" r="9" fill="#0f172a"/><circle cx="51" cy="98" r="4" fill="#34d399" class="led"/><path d="M82 110c22 6 26 30 14 46s-10 30 0 36" stroke="#1e293b" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="88" y="182" width="16" height="12" rx="3" fill="#1e293b"/><rect x="14" y="180" width="74" height="12" rx="4" fill="#94a3b8"/></svg></div>
-    <div class="w-ch c4"><svg viewBox="0 0 120 200" aria-hidden="true"><defs><linearGradient id="cgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#e9dfbf"/></linearGradient><linearGradient id="cgS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a06f"/><stop offset="1" stop-color="#c9a227"/></linearGradient></defs><rect x="20" y="10" width="62" height="170" rx="14" fill="url(#cgB)"/><rect x="30" y="26" width="42" height="34" rx="6" fill="#0f172a"/><rect x="34" y="30" width="34" height="26" rx="4" fill="url(#cgS)" class="scr"/><path d="M52 34l-8 12h7l-3 9 10-13h-7l3-8z" fill="#fff"/><rect x="38" y="72" width="26" height="6" rx="3" fill="#cbd5e1"/><circle cx="51" cy="98" r="9" fill="#0f172a"/><circle cx="51" cy="98" r="4" fill="#34d399" class="led"/><path d="M82 110c22 6 26 30 14 46s-10 30 0 36" stroke="#1e293b" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="88" y="182" width="16" height="12" rx="3" fill="#1e293b"/><rect x="14" y="180" width="74" height="12" rx="4" fill="#94a3b8"/></svg></div>
-    <div class="w-ch c5"><svg viewBox="0 0 120 200" aria-hidden="true"><defs><linearGradient id="cgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#e9dfbf"/></linearGradient><linearGradient id="cgS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a06f"/><stop offset="1" stop-color="#c9a227"/></linearGradient></defs><rect x="20" y="10" width="62" height="170" rx="14" fill="url(#cgB)"/><rect x="30" y="26" width="42" height="34" rx="6" fill="#0f172a"/><rect x="34" y="30" width="34" height="26" rx="4" fill="url(#cgS)" class="scr"/><path d="M52 34l-8 12h7l-3 9 10-13h-7l3-8z" fill="#fff"/><rect x="38" y="72" width="26" height="6" rx="3" fill="#cbd5e1"/><circle cx="51" cy="98" r="9" fill="#0f172a"/><circle cx="51" cy="98" r="4" fill="#34d399" class="led"/><path d="M82 110c22 6 26 30 14 46s-10 30 0 36" stroke="#1e293b" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="88" y="182" width="16" height="12" rx="3" fill="#1e293b"/><rect x="14" y="180" width="74" height="12" rx="4" fill="#94a3b8"/></svg></div>
+  <canvas class="w-field" id="wField" aria-hidden="true"></canvas>
+  <div class="w-streaks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="w-grid">
+    <section class="w-copy">
+      <div class="w-brand"><span class="w-mark">⚡</span> Chargewise</div>
+      <h1 id="wTitle">Every journey,<br><em>perfectly charged.</em></h1>
+      <p class="w-lead">An intelligent EV trip companion. Plan the route, pick the right charger, and simply speak to your voice assistant.</p>
+      <ul class="w-feats">
+        <li><b>Smart route planning</b><span>Charging stops chosen for your car, battery and speed</span></li>
+        <li><b>Live charger ranking</b><span>Distance, power, queue and price, weighed for you</span></li>
+        <li><b>Hands-free assistant</b><span>Ask out loud, hear the answer, keep your eyes on the road</span></li>
+      </ul>
+      <button class="w-go" id="wGo">Let's get started <span>→</span></button>
+      <small class="w-note">Your assistant will introduce herself. Allow the microphone when asked.</small>
+    </section>
+    <section class="w-show" id="wShow" aria-hidden="true">
+      <div class="w-scene" id="wScene">
+        <div class="w-halo"></div>
+        <div class="w-pillar">
+          <div class="fc front">
+            <div class="w-scr"><div class="w-ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="trk"/><circle cx="50" cy="50" r="42" class="val" id="wArc"/></svg><b id="wPct">24%</b><span>charging</span></div>
+              <div class="w-kw"><i></i> 150 kW · DC fast</div></div>
+            <div class="w-led"></div>
+            <div class="w-logo2">CHARGEWISE</div>
+          </div>
+          <div class="fc side"></div><div class="fc back"></div><div class="fc top"></div>
+          <svg class="w-cable" viewBox="0 0 120 260"><path d="M10 20c70 10 90 80 60 140s-20 80 20 90"/><rect x="78" y="240" width="30" height="18" rx="5"/></svg>
+        </div>
+        <div class="w-base"></div>
+        <div class="w-tile t1"><small>Battery</small><b>82%</b><span>312 km range</span></div>
+        <div class="w-tile t2"><small>Best stop</small><b>Highway Plaza</b><span>4 min · 150 kW · free now</span></div>
+        <div class="w-tile t3"><span class="w-dot"></span><b>“Take me to Mysuru”</b><span>Planning with 1 charging stop…</span></div>
+      </div>
+    </section>
   </div>
-  <div class="w-road" aria-hidden="true">
-    <div class="w-lane"></div>
-    <div class="w-car k1"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M14 52c0-10 6-16 18-18l34-4 26-18c6-4 12-6 20-6h40c10 0 18 4 24 12l14 14 14 4c8 2 12 8 12 16v6H14z" fill="#fffdf5"/><path d="M98 16h36c6 0 12 4 15 9l7 9H80z" fill="#9fd9c2"/><circle cx="56" cy="62" r="13" fill="#0b1510"/><circle cx="56" cy="62" r="6" fill="#c9a227"/><circle cx="166" cy="62" r="13" fill="#0b1510"/><circle cx="166" cy="62" r="6" fill="#c9a227"/><path d="M200 46h12" stroke="#fff6c9" stroke-width="5" stroke-linecap="round" class="hl"/><path d="M60 40h12M120 40h10" stroke="rgba(255,255,255,.35)" stroke-width="2"/><path d="M84 46l6-10h6l-2 6h6l-8 12 2-8z" fill="#e7c766"/></svg></div>
-    <div class="w-car k2"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M14 52c0-10 6-16 18-18l34-4 26-18c6-4 12-6 20-6h40c10 0 18 4 24 12l14 14 14 4c8 2 12 8 12 16v6H14z" fill="#0f7a57"/><path d="M98 16h36c6 0 12 4 15 9l7 9H80z" fill="#cdebdc"/><circle cx="56" cy="62" r="13" fill="#0b1510"/><circle cx="56" cy="62" r="6" fill="#c9a227"/><circle cx="166" cy="62" r="13" fill="#0b1510"/><circle cx="166" cy="62" r="6" fill="#c9a227"/><path d="M200 46h12" stroke="#fff6c9" stroke-width="5" stroke-linecap="round" class="hl"/><path d="M60 40h12M120 40h10" stroke="rgba(255,255,255,.35)" stroke-width="2"/><path d="M84 46l6-10h6l-2 6h6l-8 12 2-8z" fill="#e7c766"/></svg></div>
-    <div class="w-car k3"><svg viewBox="0 0 220 80" aria-hidden="true"><path d="M14 52c0-10 6-16 18-18l34-4 26-18c6-4 12-6 20-6h40c10 0 18 4 24 12l14 14 14 4c8 2 12 8 12 16v6H14z" fill="#c9a227"/><path d="M98 16h36c6 0 12 4 15 9l7 9H80z" fill="#fff2c2"/><circle cx="56" cy="62" r="13" fill="#0b1510"/><circle cx="56" cy="62" r="6" fill="#c9a227"/><circle cx="166" cy="62" r="13" fill="#0b1510"/><circle cx="166" cy="62" r="6" fill="#c9a227"/><path d="M200 46h12" stroke="#fff6c9" stroke-width="5" stroke-linecap="round" class="hl"/><path d="M60 40h12M120 40h10" stroke="rgba(255,255,255,.35)" stroke-width="2"/><path d="M84 46l6-10h6l-2 6h6l-8 12 2-8z" fill="#e7c766"/></svg></div>
-  </div>
-  <div class="w-sparks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <div class="w-card">
-    <div class="w-logo">⚡</div>
-    <h1 id="wTitle">Chargewise</h1>
-    <p>Plan EV trips, find the right charger, and just talk to <b>Chiku</b>, your voice assistant.</p>
-    <button class="w-go" id="wGo">Let's get started <span>→</span></button>
-    <small>Chiku will introduce herself and listen. Allow the microphone when asked.</small>
-  </div>
+</div>
+<div class="tour" id="tour" hidden role="status" aria-live="polite">
+  <div class="tour-top"><b id="tourTitle">Guided tour</b><span id="tourStep"></span></div>
+  <p id="tourText"></p>
+  <div class="tour-btns"><button class="btn small" id="tourPrev">← Back</button><button class="btn small" id="tourEnd">End tour</button><button class="btn small primary" id="tourNext">Next →</button></div>
 </div>
 <div class="toast" id="toast"></div>
 <div class="ob" id="ob" hidden role="dialog" aria-modal="true" aria-labelledby="obTitle">
@@ -1114,7 +1225,7 @@ function setMode(mode) {
     setStationSet([...TRIP.stations.values()]);
     $("progText").textContent = "no trip yet";
     $("alert").className = "alert ok";
-    $("alert").textContent = TRIP.plan ? TRIP.plan.alert.message : "Tap the Chiku button and say where you're going, e.g. ‘Mysore Palace, I have 40% battery’. Or type it above.";
+    $("alert").textContent = TRIP.plan ? TRIP.plan.alert.message : "Tap the Evani button and say where you're going, e.g. ‘Mysore Palace, I have 40% battery’. Or type it above.";
     if (TRIP.plan) drawPlan(TRIP.plan, false);
     tripDash();
   } else {
@@ -1384,7 +1495,7 @@ async function planTrip(opts = {}) {
   TRIP.inflight = true;
   const extra = { ...origin };
   if (replan && TRIP.route) {
-    extra.route = TRIP.route;
+    extra.route = { ...TRIP.route, progress_km: Math.max(0, TRIP.progress || 0) };   // forward-only matching on detours
     extra.stations = [...TRIP.stations.values()].slice(0, 3000);
     extra.stations_label = TRIP.fbLabel || (TRIP.plan ? TRIP.plan.corridor.source : "provided");
   } else if (TRIP.dest) { extra.dest_lat = TRIP.dest.lat; extra.dest_lng = TRIP.dest.lng; extra.destination_name = TRIP.dest.name; }
@@ -1616,7 +1727,9 @@ function simStep() {
 function projectOnRoute(pt) {
   const path = TRIP.route.path; let best = { d: Infinity, km: 0, i: 0 };
   const cums = routeCums();
-  const from = Math.max(0, TRIP.idx - 30), to = Math.min(path.length - 1, TRIP.idx + 400);
+  // forward only (a few points of slack): on a detour to a charger and back along the same road, the return
+  // leg overlaps the way in, and matching backwards would undo progress or re-plan the same charger
+  const from = Math.max(0, TRIP.idx - 3), to = Math.min(path.length - 1, TRIP.idx + 400);
   for (let i = from; i < to; i++) {
     const a = path[i], b = path[i + 1], kx = 111.32 * Math.cos(a[0] * Math.PI / 180), ky = 110.574;
     const bx = (b[1] - a[1]) * kx, by = (b[0] - a[0]) * ky, px = (pt[1] - a[1]) * kx, py = (pt[0] - a[0]) * ky;
@@ -1738,7 +1851,7 @@ function tripDash() {
 
 // ── Voice output (speechSynthesis: free, built into the browser) ─────────────────────────────
 const VOICE = { on: false, last: "", lastAt: 0, voice: null };
-var CONV = { on: false, state: "idle", capture: null, rec: null, timer: null, empty: 0 };   // conversation mode (Chiku), see below
+var CONV = { on: false, state: "idle", capture: null, rec: null, timer: null, empty: 0 };   // conversation mode (Evani), see below
 try { VOICE.on = localStorage.getItem("cw-voice") === "1"; } catch (_) {}
 $("voiceOut").checked = VOICE.on;
 $("voiceOut").onchange = () => setVoice($("voiceOut").checked, true);
@@ -1759,7 +1872,7 @@ if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => (VOICE.
 // Phones: speaking right after cancel() or right after the mic closes is often silently dropped (Android Chrome)
 // or played through the quiet call earpiece (iPhone), so wait a moment for the audio to switch back to the speaker.
 const TTS_PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
-// Chiku's voice: natural audio from the server (/api/tts, free Groq / Gemini voices) played in an <audio> element,
+// Evani's voice: natural audio from the server (/api/tts, free Groq / Gemini voices) played in an <audio> element,
 // which phones play reliably through the loudspeaker. If the server has no voice, the browser's own voice is used.
 const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 function stopSpeech() {
@@ -1781,7 +1894,7 @@ function speakNow(text) {
   VOICE.cur = null; stopSpeech();                  // the new reply replaces the old one (no "ended" for the old one)
   const gen = VOICE.gen, u = { text, onend: null, onerror: null };   // a speech handle, like SpeechSynthesisUtterance
   VOICE.cur = u;
-  if (CONV.on) convSpeaking(u, text);              // conversation mode: pause the recognizer while Chiku talks
+  if (CONV.on) convSpeaking(u, text);              // conversation mode: pause the recognizer while Evani talks
   const done = () => { if (VOICE.cur === u) VOICE.cur = null; if (u.onend) u.onend(); };
   const browser = () => { if (gen === VOICE.gen) browserSpeak(text, done, gen); };
   if ((VOICE.serverOff || 0) > Date.now()) { browser(); return; }
@@ -1906,32 +2019,32 @@ $("askGo").onclick = () => { const t = $("askInput").value.trim(); if (t) { $("a
 $("askInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("askGo").onclick(); });
 $("examples").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) handleUtterance(b.textContent); });
 
-// ── Conversation mode: "Chiku", a hands-free two-way voice chat ─────────────────────────────────────────
+// ── Conversation mode: "Evani", a hands-free two-way voice chat ─────────────────────────────────────────
 // Free only: Web Speech API (listen), speechSynthesis (speak), /api/chat (free Groq/Gemini key, else rule replies).
-// States: idle → listening → thinking → speaking → listening …; 2 silent 8 s windows → sleeping ("Hey Chiku" wakes).
+// States: idle → listening → thinking → speaking → listening …; 2 silent 8 s windows → sleeping ("Hey Evani" wakes).
 // Note: the Web Speech API has no real noise control. Traffic noise is only reduced by the filters below
-// (confidence, length, fillers, nothing heard while Chiku speaks) and by the browser's echo cancellation.
+// (confidence, length, fillers, nothing heard while Evani speaks) and by the browser's echo cancellation.
 // Pure functions below, tested with Node: node tests/volt_words.test.mjs
 // <volt-words>
 const VOLT = (() => {
-  const NAME = ["chiku", "chikoo", "cheeku", "cheekoo", "chikku", "chicku", "chikku", "cheeko", "chico", "chiko", "chikko", "chuku",
-    "cheekue", "chikhu", "chiqu", "chikau", "tiku", "teeku", "shiku", "chika", "kiku", "piku", "cuckoo", "chuckoo", "chukku",
-    "chikki", "cheekoo", "sheeku", "shikoo", "chiku's", "chikus", "chhiku", "jiku", "chicko", "cheekh", "chikoos"];
+  const NAME = ["evani", "ivani", "ivany", "ivanee", "ivaani", "iwani", "evani", "evany", "eevani", "evanie", "ivanni", "ivaany", "avani",
+    "ivana", "ivane", "iwany", "aevani", "ivni", "vani", "vaani", "evanis"];
   const HEY = ["hey", "hi", "high", "hii", "hello", "hay", "hai", "helo", "hallo", "ok", "okay", "a", "ay", "yo", "oye"];
   const STOP = ["stop", "stopp", "stap", "stob", "stops"];
   const FILLER = ["um", "umm", "uh", "uhh", "hmm", "hm", "mm", "mmm", "ah", "aah", "er", "erm", "huh", "oh"];
   const KEEP = ["ok", "no", "ha", "na"];
   const norm = (t) => (t || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim()
-    .replace(/\b(?:chee|chi|chea|chih|she|shi) ?(?:koo|ku|ko|coo|cu|kou|kuh)\b/g, "chiku")   // "chee koo" heard as two words
-    .replace(/\bhi(?:chiku|cheeku|chikoo)\b/g, "hi chiku").replace(/\b(?:hike you|hi q|hai q|hey q)\b/g, "hi chiku");
+    .replace(/\b(?:i|ee|e|eye|ai) ?(?:vani|vaani|vany|wani|bani)\b/g, "evani")         // "i vani" heard as two words
+    .replace(/\b(?:ivan|evan|even) (?:e|he|ee|i|a)\b/g, "evani")
+    .replace(/\bhi(?:vani|evani)\b/g, "hi evani");
   const words = (t) => norm(t).split(" ").filter(Boolean);
   const isName = (w) => NAME.includes(w);
-  // "stop chiku", "volt stop", "volt, please stop": a stop word with the bot's name at most 2 words away
+  // "stop evani", "volt stop", "volt, please stop": a stop word with the bot's name at most 2 words away
   function isStop(text) {
     const w = words(text);
     return w.some((x, i) => STOP.includes(x) && [i - 2, i - 1, i + 1, i + 2].some((j) => isName(w[j])));
   }
-  // "hey chiku", "hello bolt", or just "volt" on its own. Returns what was said after it ("" if nothing), else null.
+  // "hey evani", "hello bolt", or just "volt" on its own. Returns what was said after it ("" if nothing), else null.
   function wakeRest(text) {
     const w = words(text);
     if (w.length === 1 && isName(w[0])) return "";
@@ -1955,7 +2068,7 @@ const VOLT = (() => {
     if (state === "idle") return { action: "ignore" };
     if (isStop(text)) return { action: "stop" };
     const rest = wakeRest(text);
-    if (rest === "") return { action: "ignore" };            // "hey chiku" while already talking: nothing to do
+    if (rest === "") return { action: "ignore" };            // "hey evani" while already talking: nothing to do
     return { action: "turn", text: rest == null ? text.trim() : rest };
   }
   return { isStop, wakeRest, ignoreReason, decide, norm };
@@ -1963,11 +2076,11 @@ const VOLT = (() => {
 // </volt-words>
 
 const CONV_LABEL = { idle: "Conversation off", listening: "● Listening", thinking: "… Thinking", speaking: "🔊 Speaking · tap to interrupt",
-  sleeping: "💤 Sleeping · say “Hi Chiku”" };
+  sleeping: "💤 Sleeping · say “Hi Evani”" };
 // phones: one phrase per recognition session (continuous mode repeats or never finalises results on Android / iOS)
 const CONV_PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
-// Android routes audio to "call mode" while a mic stream is open, which makes Chiku's voice very quiet: there,
-// interrupt by tapping the badge (or speak after Chiku finishes) instead of the mic-level detector.
+// Android routes audio to "call mode" while a mic stream is open, which makes Evani's voice very quiet: there,
+// interrupt by tapping the badge (or speak after Evani finishes) instead of the mic-level detector.
 const CONV_LEVEL_BARGE = !TTS_PHONE;   // phones: an open mic makes the speaker quiet; tap the badge to interrupt
 const convMicOn = () => !!SR && $("convMic").checked && !CONV.blocked;
 function convSet(st) {
@@ -1987,7 +2100,7 @@ async function convWakeLock(on) {
 document.addEventListener("visibilitychange", () => { if (CONV.on && document.visibilityState === "visible") convWakeLock(true); });
 
 function convOn() {
-  try { localStorage.setItem("cw-chiku-auto", "1"); } catch (_) {}
+  try { localStorage.setItem("cw-evani-auto", "1"); } catch (_) {}
   ttsUnlock();
   if (MIC.on) { try { MIC.rec.stop(); } catch (_) {} }
   Object.assign(CONV, { on: true, empty: 0, blocked: false, busy: false });
@@ -2003,7 +2116,7 @@ function convOn() {
     });
   }
   VOICE.introDone = true;
-  convReply("Hi, I'm Chiku, your voice assistant in Chargewise. You can talk to me and tell me where you want to go, and I'll guide you. Where would you like to go today, and how much battery do you have?");
+  convReply("Hi, I'm Evani, your voice assistant in Chargewise. You can talk to me and tell me where you want to go, and I'll guide you. Say “give me a tour” anytime to see everything. Where would you like to go today?");
 }
 function convOff() {
   CONV.on = false; clearTimeout(CONV.timer); clearTimeout(CONV.safety); CONV.capture = null; CONV.curU = null;
@@ -2013,9 +2126,9 @@ function convOff() {
   $("convBtn").classList.remove("on"); $("convBtn").setAttribute("aria-pressed", "false");
 }
 $("convBtn").onclick = () => (CONV.on ? convOff() : convOn());
-const VOLT_TEXT = { idle: ["Talk to Chiku", "Tap, then just speak. Chiku answers out loud."], listening: ["Listening…", "Go ahead, I'm listening."],
-  thinking: ["Thinking…", "Working on it."], speaking: ["Chiku is speaking", "Tap the button to interrupt."],
-  sleeping: ["Say “Hi Chiku”", "I'm listening for my name. Or tap the button."] };
+const VOLT_TEXT = { idle: ["Talk to Evani", "Tap, then just speak. Evani answers out loud."], listening: ["Listening…", "Go ahead, I'm listening."],
+  thinking: ["Thinking…", "Working on it."], speaking: ["Evani is speaking", "Tap the button to interrupt."],
+  sleeping: ["Say “Hi Evani”", "I'm listening for my name. Or tap the button."] };
 function voltUi(st) {
   const o = $("voltOrb"); o.dataset.s = st; o.setAttribute("aria-pressed", st !== "idle");
   const t = st === "listening" && !convMicOn() ? ["Your turn", "Type below: the mic is off."] : VOLT_TEXT[st];
@@ -2026,53 +2139,82 @@ $("voltOrb").onclick = () => {
   if (!CONV.on) convOn(); else if (CONV.state === "speaking") convInterrupt(); else if (CONV.state === "sleeping") convWake("");
   else if (!convMicOn()) setChat(true); else convOff();
 };
-$("voltEnd").onclick = () => { convOff(); try { localStorage.setItem("cw-chiku-auto", "0"); } catch (_) {} };
-// Like Siri: Chiku introduces itself, then waits quietly for "Hi Chiku" (sleeping state, mic on).
+$("voltEnd").onclick = () => { convOff(); try { localStorage.setItem("cw-evani-auto", "0"); } catch (_) {} };
+// Like Siri: Evani introduces itself, then waits quietly for "Hi Evani" (sleeping state, mic on).
 // Browsers only allow sound and the mic after the first tap, so the spoken intro plays on the first tap anywhere;
-// if the mic was already allowed on an earlier visit, Chiku listens for "Hi Chiku" straight away. ✕ turns it off.
-const CHIKU_INTRO = "Hi, I'm Chiku, your voice assistant in Chargewise. You can talk to me and tell me where you want to go, and I'll guide you. Just say “Hi Chiku” whenever you need me.";
-function chikuWait(intro) {
+// if the mic was already allowed on an earlier visit, Evani listens for "Hi Evani" straight away. ✕ turns it off.
+const EVANI_INTRO = "Hi, I'm Evani, your voice assistant in Chargewise. You can talk to me and tell me where you want to go, and I'll guide you. Just say “Hi Evani” whenever you need me.";
+function evaniWait(intro) {
   if (!CONV.on) { Object.assign(CONV, { on: true, empty: 0, blocked: false, busy: false }); $("convBtn").classList.add("on"); convWakeLock(true); }
   if (!VOICE.on) setVoice(true, false);
   convSet("sleeping");
-  if (intro && !VOICE.introDone) { VOICE.introDone = true; bot(CHIKU_INTRO); VOICE.lastSaid = CHIKU_INTRO; speakNow(CHIKU_INTRO); }
+  if (intro && !VOICE.introDone) { VOICE.introDone = true; bot(EVANI_INTRO); VOICE.lastSaid = EVANI_INTRO; speakNow(EVANI_INTRO); }
   else convSleep(true);
 }
-async function chikuOnLoad() {
-  try { if (localStorage.getItem("cw-chiku-auto") === "0") return; } catch (_) {}
-  showReply("bot", CHIKU_INTRO);
-  $("voltTitle").textContent = "Hi, I'm Chiku 👋"; $("voltSub").textContent = "Tap anywhere to start. Then just say “Hi Chiku”.";
+async function evaniOnLoad() {
+  try { if (localStorage.getItem("cw-evani-auto") === "0") return; } catch (_) {}
+  showReply("bot", EVANI_INTRO);
+  $("voltTitle").textContent = "Hi, I'm Evani 👋"; $("voltSub").textContent = "Tap anywhere to start. Then just say “Hi Evani”.";
   if (!SR) return;
-  try { if (navigator.permissions && (await navigator.permissions.query({ name: "microphone" })).state === "granted") chikuWait(false); } catch (_) {}
+  try { if (navigator.permissions && (await navigator.permissions.query({ name: "microphone" })).state === "granted") evaniWait(false); } catch (_) {}
   const first = (e) => {
     if (e.target.closest("#ob,#welcome")) return;                          // finish the welcome screens first
     document.removeEventListener("pointerdown", first, true);
-    if (e.target.closest("#voltOrb,#voltEnd,#convBtn") || VOICE.introDone) return;   // the Chiku button greets by itself
-    ttsUnlock(); chikuWait(true);
+    if (e.target.closest("#voltOrb,#voltEnd,#convBtn") || VOICE.introDone) return;   // the Evani button greets by itself
+    ttsUnlock(); evaniWait(true);
   };
   document.addEventListener("pointerdown", first, true);
 }
-setTimeout(chikuOnLoad, 1000);
+setTimeout(evaniOnLoad, 1000);
 
-// ── Welcome screen: "Let's get started" opens Chiku, who introduces herself and starts listening ──
+// ── Welcome screen: "Let's get started" opens Evani, who introduces herself and starts listening ──
 $("wGo").onclick = () => {
   ttsUnlock();                                       // this tap allows sound + mic for the whole visit
   $("welcome").classList.add("bye"); setTimeout(() => { $("welcome").hidden = true; }, 650);
-  if (!$("ob").hidden) obStore("1"), ($("ob").hidden = true);   // Chiku can set the car etc. by voice
-  try { localStorage.setItem("cw-chiku-auto", "1"); } catch (_) {}
+  if (!$("ob").hidden) obStore("1"), ($("ob").hidden = true);   // Evani can set the car etc. by voice
+  try { localStorage.setItem("cw-evani-auto", "1"); } catch (_) {}
   if (S.mode !== "trip") { try { setMode("trip"); } catch (_) {} }
   if (CONV.on) convOff();
   convOn();
 };
-$("welcome").addEventListener("pointermove", (e) => {
-  const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
-  $("wStage").style.transform = `rotateY(${x * 14}deg) rotateX(${-y * 8}deg)`;
-  document.querySelector(".w-card").style.transform = `rotateY(${x * 6}deg) rotateX(${-y * 4}deg)`;
-});
-// tap a charger: it lights up and "charges"
-document.querySelectorAll(".w-ch").forEach((c) => c.addEventListener("click", () => {
-  c.classList.remove("zap"); void c.offsetWidth; c.classList.add("zap"); setTimeout(() => c.classList.remove("zap"), 900);
-}));
+// 3D tilt follows the pointer (or the phone's motion), gold particle field, live charging ring
+(() => {
+  const sc = $("wScene"), w = $("welcome");
+  const tilt = (x, y) => { sc.style.transform = `rotateX(${6 - y * 14}deg) rotateY(${-22 + x * 34}deg)` + (innerWidth <= 900 ? " scale(.68)" : ""); };
+  w.addEventListener("pointermove", (e) => tilt(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5));
+  addEventListener("deviceorientation", (e) => { if (!w.hidden && e.gamma != null) tilt(Math.max(-1, Math.min(1, e.gamma / 45)) / 2, Math.max(-1, Math.min(1, (e.beta - 45) / 45)) / 2); });
+  let pct = 24;
+  const ringT = setInterval(() => {
+    if (w.hidden) return clearInterval(ringT);
+    pct = pct >= 96 ? 24 : pct + 1; $("wPct").textContent = pct + "%";
+    $("wArc").style.strokeDashoffset = String(264 - 264 * pct / 100);
+  }, 120);
+  const cv = $("wField"), cx = cv.getContext("2d"), mouse = { x: -999, y: -999 };
+  let pts = [], W = 0, H = 0, raf = 0;
+  const size = () => { W = cv.width = innerWidth * devicePixelRatio; H = cv.height = innerHeight * devicePixelRatio;
+    pts = Array.from({ length: Math.min(90, Math.round(innerWidth / 16)) }, () => ({ x: Math.random() * W, y: Math.random() * H, z: Math.random() * 0.8 + 0.2,
+      vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25 })); };
+  size(); addEventListener("resize", size);
+  w.addEventListener("pointermove", (e) => { mouse.x = e.clientX * devicePixelRatio; mouse.y = e.clientY * devicePixelRatio; });
+  const draw = () => {
+    if (w.hidden) return cancelAnimationFrame(raf);
+    cx.clearRect(0, 0, W, H);
+    for (const p of pts) {
+      p.x += p.vx * p.z * 2; p.y += p.vy * p.z * 2;
+      const dx = p.x - mouse.x, dy = p.y - mouse.y, d = Math.hypot(dx, dy);
+      if (d < 140 * devicePixelRatio) { p.x += dx / d * 0.8; p.y += dy / d * 0.8; }
+      if (p.x < 0) p.x = W; if (p.x > W) p.x = 0; if (p.y < 0) p.y = H; if (p.y > H) p.y = 0;
+      cx.beginPath(); cx.arc(p.x, p.y, 1.6 * p.z * devicePixelRatio, 0, 7); cx.fillStyle = `rgba(231,199,102,${0.25 + p.z * 0.5})`; cx.fill();
+    }
+    cx.lineWidth = 0.6 * devicePixelRatio;
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+      const a = pts[i], b = pts[j], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d < 110 * devicePixelRatio) { cx.strokeStyle = `rgba(201,162,39,${0.18 * (1 - d / (110 * devicePixelRatio))})`; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); }
+    }
+    raf = requestAnimationFrame(draw);
+  };
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) draw();
+})();
 $("convState").onclick = () => { if (CONV.state === "speaking") convInterrupt(); else if (CONV.state === "sleeping") convWake(""); };
 $("convMic").onchange = () => {
   if (!CONV.on) return;
@@ -2098,7 +2240,7 @@ function convSpeaking(u, text) {
 function convSpoke(u) {
   if (CONV.curU !== u) return;
   CONV.curU = null; CONV.speaking = false; clearTimeout(CONV.safety); convStopBarge();
-  if (!CONV.on) return;
+  if (!CONV.on || CONV.tour) return;
   if (CONV.resume === "sleeping") convSleep(true); else convListen();
 }
 function convInterrupt() {
@@ -2121,13 +2263,13 @@ function convArmSilence() {
 }
 function convSleep(quiet) {
   clearTimeout(CONV.timer); CONV.empty = 0; convSet("sleeping");
-  if (!quiet) bot("I'll wait here. Say “Hi Chiku” when you need me.");
+  if (!quiet) bot("I'll wait here. Say “Hi Evani” when you need me.");
   if (convMicOn()) convStartRec();
 }
 function convStop() {
   CONV.curU = null; stopSpeech();
   CONV.speaking = false; clearTimeout(CONV.safety); convStopBarge();
-  bot("OK, paused. Say “Hi Chiku” when you need me.");
+  bot("OK, paused. Say “Hi Evani” when you need me.");
   convSleep(true);
 }
 function convWake(rest) {
@@ -2143,7 +2285,7 @@ function convStartRec() {
   rec.onresult = (e) => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i], alt = r[0];
-      if (CONV.state === "sleeping") $("voltSub").textContent = `Heard “${alt.transcript.trim()}”. Say “Hi Chiku”.`;
+      if (CONV.state === "sleeping") $("voltSub").textContent = `Heard “${alt.transcript.trim()}”. Say “Hi Evani”.`;
       if (!r.isFinal) { if (CONV.state === "listening") { convArmSilence(); showReply("me", alt.transcript + "…"); } continue; }
       convHeard(alt.transcript, alt.confidence);
     }
@@ -2179,7 +2321,79 @@ function convHeard(text, confidence) {
   else if (d.action === "turn" && CONV.state === "listening") convTurn(d.text);
 }
 
-// typed text in conversation mode: the same stop / wake words work; typing while asleep wakes Chiku
+// ── Guided tour: Evani walks through every feature and the technology, highlighting each part ──
+const TOUR_RE = /\b(tour|guide me|walk me through|show me around|explain (?:the |this )?(?:app|software|project)|what (?:all )?can you do|all (?:the )?features|every feature|how does (?:this|it|the app) work|tech(?:nology|nical|nologies)?|tech stack|built with|made with|what (?:all )?(?:have|did) (?:you|we|i) use)\b/i;
+const TOUR_FEATURES = [
+  ["#voltOrb", "Hi! I'm Evani, your voice assistant. Tap my button or say “Hi Evani”. I listen, think, and answer out loud, and every reply is also written here."],
+  [".modes", "There are three modes. Trip plans a whole journey. Nearby finds the best charger around you using live GPS. Demo ride simulates a drive so you can see everything working."],
+  ["#vehicle", "Pick your car. There are fifteen electric cars with their real battery sizes, so every range and battery estimate fits your car."],
+  ["#tripOnly", "Tell me where you start and where you're going, and how much battery you have. You can type, speak, or tap the map to set your start point."],
+  ["#prefsBox", "Under Preferences you can set your reserve, how full to charge, highway speed and A C, and what matters most: balanced, fastest, cheapest or most reliable."],
+  ["#planBtn", "Plan trip finds a real road route, looks for chargers along it, and picks stops so your battery never drops below your reserve."],
+  ["#mapwrap", "The map shows your route and every charger, coloured best, good, check first, or out of reach. During a ride, the car moves along the road."],
+  ["#dash", "This dashboard shows your estimated battery, range, speed and time left, live while you drive."],
+  ["#bestCard", "Here you get the best charging stop right now, with the reasons, and other good options below it."],
+  [".about", "And under Details there's a decision log that explains every change, plus the data sources and limits. Nothing is hidden."],
+  ["#chatBanner", "If you prefer typing, open the chat here. That's the full tour of features."]
+];
+const TOUR_TECH = [
+  [".logo", "Now the technology. The front end is a single, fast web page in plain JavaScript, with Leaflet for the maps. No heavy frameworks."],
+  [".logo", "The back end is Python with FastAPI, running as serverless functions on Vercel. Code goes from GitHub feature branches to develop, then to main, which deploys automatically."],
+  ["#mapwrap", "Everything uses free, open data. Roads and routes come from O S R M, places from OpenStreetMap search, and chargers from OpenStreetMap, with Open Charge Map as an option."],
+  ["#bestCard", "A ranking engine scores each charger on detour, arrival battery, power, a predicted queue, price and reliability. An energy model per car accounts for speed and A C."],
+  ["#voltOrb", "For my voice, listening uses the browser's Web Speech A P I. I understand you with a rule-based parser first, and a free Groq A I model, G P T O S S twenty B, when a sentence is unusual."],
+  ["#voltOrb", "My replies only use facts from the app, so I never make up battery levels or chargers. My voice comes from Groq or Gemini text to speech, or the phone's own voice as a backup."],
+  [".about", "It's built to be reliable: caching, retries and circuit breakers for every free service, with fallbacks when one is busy, and over two hundred automated tests. That's everything. Ask me anything, or tell me where you'd like to go!"]
+];
+const TOUR = { steps: [], i: 0, on: false, gen: 0 };
+function tourHi(sel) {
+  document.querySelectorAll(".tour-hi").forEach((e) => e.classList.remove("tour-hi"));
+  const el = sel && document.querySelector(sel);
+  if (!el || !el.offsetParent && el.id !== "dash") return;
+  if (el.tagName === "DETAILS" && el.id === "prefsBox") el.open = true;
+  el.classList.add("tour-hi"); el.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+function tourSpeak(text) {
+  return new Promise((resolve) => {
+    if (!VOICE.on) { setTimeout(resolve, 1500 + text.length * 55); return; }
+    speakNow(text);
+    const u = VOICE.cur; if (!u) { setTimeout(resolve, 1500 + text.length * 55); return; }
+    const prev = u.onend; u.onend = () => { if (prev) prev(); resolve(); };
+  });
+}
+async function tourShow(i) {
+  const gen = ++TOUR.gen; TOUR.i = i;
+  const [sel, text] = TOUR.steps[i];
+  $("tourStep").textContent = `${i + 1} of ${TOUR.steps.length}`; $("tourText").textContent = text;
+  $("tourPrev").disabled = i === 0; $("tourNext").textContent = i === TOUR.steps.length - 1 ? "Finish ✓" : "Next →";
+  tourHi(sel); bubble("bot", text);
+  await tourSpeak(text);
+  if (gen === TOUR.gen && TOUR.on) { if (i < TOUR.steps.length - 1) setTimeout(() => { if (gen === TOUR.gen && TOUR.on) tourShow(i + 1); }, 500); else tourEnd(true); }
+}
+function startTour(kind) {
+  if (S.mode !== "trip") { try { setMode("trip"); } catch (_) {} }
+  TOUR.steps = kind === "tech" ? TOUR_TECH : kind === "all" ? TOUR_FEATURES.concat(TOUR_TECH) : TOUR_FEATURES;
+  TOUR.on = true; CONV.tour = true; $("tour").hidden = false;
+  $("tourTitle").textContent = kind === "tech" ? "How it's built" : "Guided tour";
+  if (!VOICE.on) setVoice(true, false);
+  tourShow(0);
+}
+function tourEnd(finished) {
+  TOUR.on = false; TOUR.gen++; CONV.tour = false; $("tour").hidden = true;
+  document.querySelectorAll(".tour-hi").forEach((e) => e.classList.remove("tour-hi"));
+  if (!finished) { VOICE.cur = null; stopSpeech(); }
+  if (CONV.on) { CONV.curU = null; CONV.speaking = false; clearTimeout(CONV.safety); convListen(); }
+}
+$("tourNext").onclick = () => { if (TOUR.i >= TOUR.steps.length - 1) return tourEnd(false); VOICE.cur = null; stopSpeech(); tourShow(TOUR.i + 1); };
+$("tourPrev").onclick = () => { if (TOUR.i > 0) { VOICE.cur = null; stopSpeech(); tourShow(TOUR.i - 1); } };
+$("tourEnd").onclick = () => tourEnd(false);
+function tourKind(text) {
+  const tech = /\b(tech|built|made with|stack|use[d]?|code|backend|frontend|api)\b/i.test(text);
+  const feat = /\b(feature|tour|guide|walk|show|can you do|how does)\b/i.test(text);
+  return tech && feat ? "all" : tech ? "tech" : "features";
+}
+
+// typed text in conversation mode: the same stop / wake words work; typing while asleep wakes Evani
 function convTyped(t) {
   const sleeping = CONV.state === "sleeping", d = VOLT.decide(t, sleeping ? "sleeping" : "listening");
   if (d.action === "stop") convStop();
@@ -2212,6 +2426,7 @@ function convAppState() {
 
 async function convTurn(text) {
   if (!CONV.on || CONV.busy) return;
+  if (TOUR_RE.test(text)) { bubble("me", text); startTour(tourKind(text)); return; }
   CONV.busy = true; CONV.empty = 0; clearTimeout(CONV.timer); convStopRec(); convSet("thinking");
   try {
     if (!navigator.onLine) { bubble("me", text); convReply("I'm offline right now, so I can't plan or look anything up. I'll be here when the connection is back."); return; }
@@ -2225,7 +2440,7 @@ async function convTurn(text) {
   } finally { CONV.capture = null; CONV.busy = false; }
 }
 
-// best-effort barge-in: while Chiku speaks, a loud voice for ~300 ms cancels the speech (echo cancellation on).
+// best-effort barge-in: while Evani speaks, a loud voice for ~300 ms cancels the speech (echo cancellation on).
 // The mic stream is opened only while speaking, so it never fights the speech recognizer for the microphone.
 async function convStartBarge() {
   if (!CONV_LEVEL_BARGE || !convMicOn() || !navigator.mediaDevices || CONV.barge) return;
@@ -2240,7 +2455,7 @@ async function convStartBarge() {
       an.getFloatTimeDomainData(buf);
       let sum = 0; for (const x of buf) sum += x * x;
       const rms = Math.sqrt(sum / buf.length);
-      if (b.n < 8) { b.base = (b.base * b.n + rms) / (b.n + 1); b.n++; return; }   // first 400 ms: the room + Chiku's echo
+      if (b.n < 8) { b.base = (b.base * b.n + rms) / (b.n + 1); b.n++; return; }   // first 400 ms: the room + Evani's echo
       b.loud = rms > Math.max(0.06, b.base * 3) ? b.loud + 50 : 0;
       if (b.loud >= 300) convInterrupt();
     }, 50);
@@ -2272,6 +2487,7 @@ function cancelEverything() {
   tripDash();
 }
 async function handleUtterance(text) {
+  if (!CONV.capture && TOUR_RE.test(text)) { bubble("me", text); startTour(tourKind(text)); return; }
   bubble("me", text); showReply("me", text);
   const context = { awaiting: CTX.awaiting || "", has_plan: !!TRIP.plan, trip_active: !!TRIP.active, mode: S.mode,
     destination: TRIP.plan ? TRIP.plan.destination.name : "" };
@@ -2372,7 +2588,7 @@ function obStore(v) { try { if (v === undefined) return localStorage.getItem("cw
 function obOpen() { OB.step = 0; OB.vehicle = $("vehicle").value || OB.vehicle; $("ob").hidden = false; obRender(); $("obNext").focus(); }
 function obClose() {
   $("ob").hidden = true; obStore("1");
-  if (!VOICE.introDone) { ttsUnlock(); setTimeout(() => chikuWait(true), 50); }   // the tap that closes the welcome screen starts Chiku
+  if (!VOICE.introDone) { ttsUnlock(); setTimeout(() => evaniWait(true), 50); }   // the tap that closes the welcome screen starts Evani
 }
 function obRender() {
   [...$("obDots").children].forEach((d, i) => d.classList.toggle("on", i <= OB.step));
@@ -2472,7 +2688,7 @@ async function loadRoute() {
     setApi(true);
     resetRide();
     requestAnimationFrame(frame);
-    // first visit: the welcome screen + Chiku replace the setup dialog (still under ⚙ Setup)
+    // first visit: the welcome screen + Evani replace the setup dialog (still under ⚙ Setup)
   } catch (err) {
     setApi(false, err.message);
     $("alert").className = "alert stranded";

@@ -1,4 +1,4 @@
-"""Server-side voice for Chiku: text -> WAV audio, with the free keys the app already uses.
+"""Server-side voice for Evani: text -> WAV audio, with the free keys the app already uses.
 
 Phone browsers' built-in speech (speechSynthesis) is often silent or routed to the earpiece after the mic was
 used, so the page plays this audio in a normal <audio> element instead and only falls back to speechSynthesis

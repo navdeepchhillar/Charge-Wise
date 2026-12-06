@@ -72,8 +72,13 @@ def _nominatim(q: str, near: Optional[Tuple[float, float]], country: Optional[st
              "stale": r.stale} for x in r.data]
 
 
-def _photon(q: str, near: Optional[Tuple[float, float]]) -> List[Dict]:
+INDIA_BBOX = "68.1,6.5,97.5,35.7"
+
+
+def _photon(q: str, near: Optional[Tuple[float, float]], country: Optional[str] = None) -> List[Dict]:
     params = {"q": q, "limit": 6, "lang": "en"}
+    if country == "in":
+        params["bbox"] = INDIA_BBOX
     if near:
         params.update({"lat": near[0], "lon": near[1]})
     r = net.get_json(f"{PHOTON_URL}/api/", params=params, ttl=TTL_S, timeout=8, retries=1)
@@ -109,23 +114,31 @@ def _order(results: List[Dict], near: Optional[Tuple[float, float]], query: str)
     seen, uniq = set(), []
     for r in results:
         k = (round(r["lat"], 4), round(r["lng"], 4))
-        if k not in seen:
-            seen.add(k); uniq.append(r)
+        # same place twice (exact spot, or the same name within 3 km): keep the first
+        if k in seen or any(u["name"].lower() == (r.get("name") or "").lower() and
+                            haversine_km((u["lat"], u["lng"]), (r["lat"], r["lng"])) < 3 for u in uniq):
+            continue
+        seen.add(k); uniq.append(r)
     for r in uniq:
         r["distance_km"] = round(haversine_km(near, (r["lat"], r["lng"])), 1) if near else None
         r["match"] = round(_match(query, r), 2)
-    # words the user said matter most; then relevance; a far-away namesake loses to a nearby one
-    uniq.sort(key=lambda r: -(2.0 * r["match"] + r["importance"] +
+        r["name_match"] = round(_match(query, {"name": r.get("name", "")}), 2)
+    # words the user said matter most (in the place's own name above all: "Phoenix Marketcity" is the mall,
+    # not a shop inside it); then relevance; a far-away namesake loses to a nearby one
+    uniq.sort(key=lambda r: -(2.0 * r["match"] + 1.5 * r["name_match"] + r["importance"] +
                               (0.6 / (1 + (r["distance_km"] or 0) / 60) if near else 0)))
     return uniq
 
 
 def geocode(query: str, near: Optional[Tuple[float, float]] = None, country: Optional[str] = None) -> Dict:
-    """{"query", "results": [...best first], "used": variants that answered, "note", "warning"}"""
+    """Places in India by default (GEOCODE_COUNTRY="" searches worldwide).
+    {"query", "results": [...best first], "used": variants that answered, "note", "warning"}"""
+    if country is None:
+        country = os.environ.get("GEOCODE_COUNTRY", "in") or None
     errors: List[str] = []
     answered, found, used, stale = False, [], [], False
     for q in variants(query)[:4]:
-        for name, fn in (("Nominatim", lambda: _nominatim(q, near, country)), ("Photon", lambda: _photon(q, near))):
+        for name, fn in (("Nominatim", lambda: _nominatim(q, near, country)), ("Photon", lambda: _photon(q, near, country))):
             try:
                 res = fn()
             except net.UpstreamError as e:
@@ -134,7 +147,8 @@ def geocode(query: str, near: Optional[Tuple[float, float]] = None, country: Opt
             answered = True
             if res:
                 found += res; used.append(q); stale = stale or res[0]["stale"]
-                break                       # one provider per variant is enough
+                if max(_match(query, {"name": r.get("name", "")}) for r in res) >= 0.99:
+                    break                   # the name itself matches: no need to ask the second provider
         if found and max(_match(query, r) for r in found) >= 0.99:
             break                           # everything the user said is matched: stop asking
     if not answered:

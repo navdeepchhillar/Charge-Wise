@@ -52,6 +52,7 @@ class RouteIn(BaseModel):
     speed_kmh: List[float] = Field(min_length=1, max_length=6000)
     source: Literal["osrm", "estimate"] = "osrm"
     destination: Optional[Dict] = None
+    progress_km: Optional[float] = Field(None, ge=0, description="how far along this route the driver already is")
 
 
 class TripRequest(BaseModel):
@@ -72,7 +73,7 @@ class TripRequest(BaseModel):
     hour: int = Field(12, ge=0, le=23)
     minute: int = Field(0, ge=0, le=59)
     day: int = Field(2, ge=0, le=6)
-    corridor_km: float = Field(5, ge=1, le=25)
+    corridor_km: float = Field(20, ge=1, le=25)
     route: Optional[RouteIn] = None
     stations: Optional[List[StationIn]] = Field(None, max_length=3000)
     stations_label: str = Field("provided", max_length=80)
@@ -189,7 +190,7 @@ def plan(req: TripRequest) -> Dict:
     route_src = None
     if req.route is not None:
         line = Polyline(req.route.path)
-        along, lateral = line.project(here)
+        along, lateral = line.project(here, req.route.progress_km)
         if lateral <= OFF_ROUTE_KM:
             path, speeds, route_src, progress = list(req.route.path), list(req.route.speed_kmh), req.route.source, along
         else:

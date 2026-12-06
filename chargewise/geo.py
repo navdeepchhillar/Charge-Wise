@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 from bisect import bisect_right
-from typing import List, Sequence, Tuple
+from typing import Optional, List, Sequence, Tuple
 
 LatLng = Tuple[float, float]
 EARTH_KM = 6371.0088
@@ -49,10 +49,15 @@ class Polyline:
         a, b = self.points[i], self.points[i + 1]
         return (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f), bearing_deg(a, b)
 
-    def project(self, p: LatLng) -> Tuple[float, float]:
-        """(distance along the route of the closest point, lateral distance in km from the route)."""
+    def project(self, p: LatLng, from_km: Optional[float] = None) -> Tuple[float, float]:
+        """(distance along the route of the closest point, lateral distance in km from the route).
+
+        from_km: the driver's last known progress. Only the route from just before it is searched, so on a detour
+        that goes to a charger and back along the same road the driver is never matched to the earlier leg."""
         best = (0.0, float("inf"))
         for i, (a, b) in enumerate(zip(self.points, self.points[1:])):
+            if from_km is not None and self.cum[i + 1] < from_km - 0.3:
+                continue
             # local flat projection around a (fine for segments of a few km)
             kx = 111.320 * math.cos(math.radians(a[0]))
             ky = 110.574
@@ -61,6 +66,9 @@ class Polyline:
             px, py = (p[1] - a[1]) * kx, (p[0] - a[0]) * ky
             seg2 = bx * bx + by * by
             t = 0.0 if seg2 == 0 else max(0.0, min(1.0, (px * bx + py * by) / seg2))
+            seg_km = self.cum[i + 1] - self.cum[i]
+            if from_km is not None and seg_km > 0:          # never match a point behind the driver's progress
+                t = max(t, min(1.0, (from_km - 0.3 - self.cum[i]) / seg_km))
             cx, cy = ax + t * bx, ay + t * by
             lateral = math.hypot(px - cx, py - cy)
             if lateral < best[1]:
