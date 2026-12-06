@@ -172,6 +172,9 @@ def validate(raw: Dict) -> Dict:
     needs = {"set_battery": "battery_pct", "set_reserve": "reserve_pct", "set_target": "target_pct", "set_preset": "preset",
              "set_vehicle": "vehicle_id", "set_ac": "ac", "set_speed": "highway_kmh", "set_voice": "voice"}
     intents = [i for i in intents if i not in needs or needs[i] in out]     # no "set" without a valid value
+    for i, k in needs.items():                                                # a value given implies its "set"
+        if k in out and i not in intents and not (k == "battery_pct" and "plan_trip" in intents):
+            intents.append(i)
     if "destination" in out and "plan_trip" not in intents:
         intents.append("plan_trip")
     if "destination" not in out:
