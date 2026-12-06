@@ -1617,7 +1617,7 @@ function speakNow(text) {
     a.onerror = () => browser();
     a.src = url;
     a.play().then(() => { VOICE.worked = true; }).catch(() => browser());
-  }).catch(() => { VOICE.serverOff = Date.now() + 60000; browser(); });
+  }).catch(() => { VOICE.serverOff = Date.now() + 10 * 60000; browser(); });
 }
 // the browser's built-in voice (backup)
 function browserSpeak(text, done, gen) {

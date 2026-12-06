@@ -96,7 +96,7 @@ def _gemini(text: str) -> Optional[bytes]:
                            {"contents": [{"parts": [{"text": "Say this softly and politely, in a warm, gentle young woman's voice: " + text}]}],
                             "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
                                 "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": os.environ.get("GEMINI_TTS_VOICE", "Achernar")}}}}},
-                           {"x-goog-api-key": key}, timeout=20)
+                           {"x-goog-api-key": key}, timeout=8)
             part = json.loads(raw)["candidates"][0]["content"]["parts"][0]["inlineData"]
             m = re.search(r"rate=(\d+)", part.get("mimeType", ""))
             return _wav(base64.b64decode(part["data"]), int(m.group(1)) if m else 24000)
