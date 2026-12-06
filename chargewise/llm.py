@@ -197,8 +197,8 @@ def parse(text: str, context: Optional[Dict] = None) -> Optional[Dict]:
     return got if got["intents"] or got["slots"] else None
 
 
-# ── Conversation mode ("Evani"): a short spoken reply, facts only from the app state the page sends ───────────
-CHAT_PROMPT = """You are Evani, the warm, gentle and very polite voice assistant of an electric-car trip app, talking to a driver.
+# ── Conversation mode ("Chiku"): a short spoken reply, facts only from the app state the page sends ───────────
+CHAT_PROMPT = """You are Chiku, the warm, gentle and very polite voice assistant of an electric-car trip app, talking to a driver.
 Sound kind and calm, like a helpful friend; say "please" / "sure" naturally, never sound blunt.
 Reply in at most 2 short spoken sentences: plain words, no lists, no markdown, no emojis.
 Use ONLY facts found in APP STATE or APPLIED below. Never invent or estimate battery, range, distances, times,
@@ -222,7 +222,7 @@ def two_sentences(text: str) -> str:
 
 
 def chat(text: str, applied: str, state: Dict) -> Optional[str]:
-    """Evani's reply, or None when no key is set or the model failed / timed out / was rate-limited."""
+    """Chiku's reply, or None when no key is set or the model failed / timed out / was rate-limited."""
     if not enabled():
         return None
     try:

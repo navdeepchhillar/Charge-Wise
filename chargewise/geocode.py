@@ -58,8 +58,11 @@ def variants(query: str) -> List[str]:
     return out[:6]
 
 
-def _nominatim(q: str, near: Optional[Tuple[float, float]], country: Optional[str]) -> List[Dict]:
+def _nominatim(q: str, near: Optional[Tuple[float, float]], country: Optional[str], box_deg: float = 0) -> List[Dict]:
     params = {"q": q, "format": "jsonv2", "limit": 6, "addressdetails": 1}
+    if box_deg:                    # search only inside a city (± box_deg around its centre)
+        params.update(viewbox=f"{near[1] - box_deg},{near[0] + box_deg},{near[1] + box_deg},{near[0] - box_deg}", bounded=1)
+        near = None
     if country:
         params["countrycodes"] = country
     if near:
@@ -95,7 +98,11 @@ def _photon(q: str, near: Optional[Tuple[float, float]], country: Optional[str] 
 STOPWORDS = {"at", "near", "in", "the", "of", "to", "opposite", "behind", "road", "city", "and"}
 
 
+JOINED = re.compile(r"(market|cyber|sun|green|high|tech|food|mega|star|city)(city|hub|park|street|mall|plaza|square|court|tower|centre|center|point|walk)\b")
+
+
 def _tokens(q: str) -> List[str]:
+    q = JOINED.sub(r"\1 \2", q.lower())          # "marketcity" is "market city" on the map
     t = re.sub(r"\b(" + "|".join(ALIASES) + r")\b", lambda m: ALIASES[m.group(1).lower()], q.lower())
     return [w for w in re.findall(r"[a-z0-9]+", t) if w not in STOPWORDS and len(w) > 1]
 
@@ -123,11 +130,36 @@ def _order(results: List[Dict], near: Optional[Tuple[float, float]], query: str)
         r["distance_km"] = round(haversine_km(near, (r["lat"], r["lng"])), 1) if near else None
         r["match"] = round(_match(query, r), 2)
         r["name_match"] = round(_match(query, {"name": r.get("name", "")}), 2)
+        city = _city_in(query)
+        r["city_ok"] = not city or city in (r.get("address", "") + " " + r.get("name", "")).lower()
     # words the user said matter most (in the place's own name above all: "Phoenix Marketcity" is the mall,
     # not a shop inside it); then relevance; a far-away namesake loses to a nearby one
-    uniq.sort(key=lambda r: -(2.0 * r["match"] + 1.5 * r["name_match"] + r["importance"] +
+    uniq.sort(key=lambda r: -(2.0 * r["match"] + 1.5 * r["name_match"] + r["importance"] + (0 if r["city_ok"] else -2.0) +
                               (0.6 / (1 + (r["distance_km"] or 0) / 60) if near else 0)))
     return uniq
+
+
+CITIES = {"delhi", "new delhi", "mumbai", "bengaluru", "chennai", "kolkata", "hyderabad", "pune", "gurugram", "noida",
+          "mysuru", "jaipur", "ahmedabad", "chandigarh", "lucknow", "kochi", "goa", "indore", "bhopal", "nagpur", "surat",
+          "vadodara", "coimbatore", "visakhapatnam", "faridabad", "ghaziabad", "thiruvananthapuram", "mangaluru", "agra",
+          "dehradun", "amritsar", "ludhiana", "patna", "ranchi", "bhubaneswar", "guwahati", "nashik", "madurai"}
+
+
+def _city_in(query: str) -> Optional[str]:
+    t = " ".join(_tokens(query))
+    return next((c for c in sorted(CITIES, key=len, reverse=True) if re.search(rf"\b{c}\b", t)), None)
+
+
+def _in_city(query: str, city: str, country: Optional[str]) -> List[Dict]:
+    """The place searched for inside the city the user named (e.g. the Bengaluru mall, not the Mumbai one)."""
+    try:
+        c = _nominatim(city, None, country)
+        if not c:
+            return []
+        rest = re.sub(rf"\b{city}\b", " ", " ".join(_tokens(query))).strip() or query
+        return _nominatim(rest, (c[0]["lat"], c[0]["lng"]), country, box_deg=0.4)
+    except net.UpstreamError:
+        return []
 
 
 def geocode(query: str, near: Optional[Tuple[float, float]] = None, country: Optional[str] = None) -> Dict:
@@ -151,6 +183,11 @@ def geocode(query: str, near: Optional[Tuple[float, float]] = None, country: Opt
                     break                   # the name itself matches: no need to ask the second provider
         if found and max(_match(query, r) for r in found) >= 0.99:
             break                           # everything the user said is matched: stop asking
+    city = _city_in(query)
+    if city:                                   # also look inside the city the user named
+        inside = _in_city(query, city, country)
+        if inside:
+            found = inside + found; answered = True
     if not answered:
         raise net.UpstreamError("geocoder", "; ".join(dict.fromkeys(errors)))
     ordered = _order(found, near, query)[:5]
