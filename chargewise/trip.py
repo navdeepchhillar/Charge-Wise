@@ -293,7 +293,7 @@ def plan(req: TripRequest) -> Dict:
         if leg == 0:
             first_ranked = ranked
         threshold = max(req.reserve_pct, req.charge_below_pct)
-        if cur_soc - need >= threshold and not (req.want_stop and leg == 0 and not stops):
+        if cur_soc - need >= threshold + 1 and not (req.want_stop and leg == 0 and not stops):
             clock += prof.min_between(cur_km, prof.length)
             break
         if leg == MAX_STOPS:
