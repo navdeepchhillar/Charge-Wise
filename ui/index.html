@@ -233,6 +233,49 @@ select{max-width:100%;text-overflow:ellipsis}
   .leaflet-control-zoom{display:none}
   .follow{right:12px}
 }
+/* ── Simple look (v3.3): one big voice button, essentials first, the rest folded away ── */
+:root{--radius:18px;--shadow:0 1px 2px rgba(16,40,28,.04),0 8px 24px rgba(16,40,28,.07)}
+body{background:linear-gradient(180deg,#eef6f1 0%,#f6f8f6 40%)}
+aside{gap:14px;padding:16px}
+.card{border-color:#e6ece8}
+.modes button{border-radius:12px!important}
+.volt-hero{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:16px 16px 14px;
+  border-radius:22px;color:#fff;background:radial-gradient(120% 140% at 0% 0%,#14b884 0%,#0d9f6e 45%,#0a7a55 100%);box-shadow:0 10px 30px rgba(13,159,110,.28)}
+.volt-orb{position:relative;width:68px;height:68px;border-radius:50%;border:0;padding:0;cursor:pointer;background:transparent;display:grid;place-items:center}
+.orb-core{position:relative;z-index:2;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;color:#0a7a55;
+  background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.18);transition:transform .2s,background .3s,color .3s}
+.orb-core svg{width:28px;height:28px}
+.volt-orb:hover .orb-core{transform:scale(1.05)} .volt-orb:active .orb-core{transform:scale(.95)}
+.ring{position:absolute;inset:4px;border-radius:50%;border:2px solid rgba(255,255,255,.7);opacity:0}
+.volt-orb[data-s=idle] .r1{animation:orbHint 2.6s ease-out infinite}
+.volt-orb[data-s=listening] .ring{animation:orbRipple 1.6s ease-out infinite} .volt-orb[data-s=listening] .r2{animation-delay:.8s}
+.volt-orb[data-s=listening] .orb-core{color:#fff;background:#ef4444}
+.volt-orb[data-s=thinking] .orb-core{color:#fff;background:conic-gradient(from 0deg,#f59e0b,#fde68a,#f59e0b);animation:orbSpin 1s linear infinite}
+.volt-orb[data-s=speaking] .ring{border-color:#bfdbfe;animation:orbRipple 1s ease-out infinite} .volt-orb[data-s=speaking] .r2{animation-delay:.5s}
+.volt-orb[data-s=speaking] .orb-core{color:#fff;background:#2563eb;animation:orbTalk .5s ease-in-out infinite alternate}
+.volt-orb[data-s=sleeping] .orb-core{color:#6b7280;background:#e5e7eb;animation:orbBreathe 3s ease-in-out infinite}
+@keyframes orbRipple{from{transform:scale(1);opacity:.9}to{transform:scale(1.6);opacity:0}}
+@keyframes orbHint{0%{transform:scale(1);opacity:.6}70%,100%{transform:scale(1.35);opacity:0}}
+@keyframes orbSpin{to{transform:rotate(360deg)}}
+@keyframes orbTalk{to{transform:scale(1.08)}}
+@keyframes orbBreathe{50%{transform:scale(.94)}}
+.volt-text b{display:block;font-size:18px;letter-spacing:-.2px}
+.volt-text span{display:block;font-size:13px;opacity:.9;margin-top:2px}
+.volt-end{align-self:start;border:0;background:rgba(255,255,255,.18);color:#fff;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:14px}
+.volt-say{grid-column:1/-1;background:rgba(255,255,255,.16);border-radius:14px;padding:9px 12px;font-size:13.5px;line-height:1.4;
+  max-height:110px;overflow:auto;animation:fadeUp .25s ease}
+.volt-say.me{background:rgba(0,0,0,.14);font-style:italic}
+@keyframes fadeUp{from{opacity:0;transform:translateY(4px)}}
+details.more{border-top:1px dashed var(--line);margin-top:12px;padding-top:6px}
+details.more>summary{cursor:pointer;list-style:none;font-weight:650;font-size:13px;color:var(--ink);padding:6px 0}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::after{content:"▾";float:right;color:var(--muted);transition:transform .2s}
+details.more[open]>summary::after{transform:rotate(180deg)}
+details.more>summary small{color:var(--muted);font-weight:400;margin-left:4px}
+details.about{border-top:0;margin-top:0;padding-top:6px}
+details.about section{margin:6px 0 10px}
+#tripReply{display:none!important}               /* the reply lives in the Volt card now */
+@media (prefers-reduced-motion:reduce){.volt-orb *{animation:none!important}}
 </style>
 </head>
 <body>
@@ -247,8 +290,21 @@ select{max-width:100%;text-overflow:ellipsis}
 </header>
 <main>
   <aside>
+    <section class="volt-hero" aria-label="Talk to Volt">
+      <button class="volt-orb" id="voltOrb" data-s="idle" aria-pressed="false" aria-label="Talk to Volt">
+        <span class="ring r1"></span><span class="ring r2"></span>
+        <span class="orb-core"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z" fill="currentColor"/></svg></span>
+      </button>
+      <div class="volt-text">
+        <b id="voltTitle">Talk to Volt</b>
+        <span id="voltSub">Tap, then just speak. Volt answers out loud.</span>
+      </div>
+      <button class="volt-end" id="voltEnd" hidden aria-label="End the conversation">✕</button>
+      <div class="volt-say" id="voltSay" hidden></div>
+    </section>
+
     <button class="chat-banner" id="chatBanner" aria-expanded="false" aria-controls="chatCard">
-      <span>💬 Assistant chat <small id="chatLast">Tap 🗣 Talk to Volt (next to Plan trip) for a hands-free voice chat</small></span>
+      <span>💬 Type instead · chat history <small id="chatLast">Prefer typing? Open this.</small></span>
       <i class="unread" id="chatUnread" hidden></i><b id="chatChevron">▾</b>
     </button>
     <section class="card assistant" aria-label="Voice assistant" id="chatCard" hidden>
@@ -292,11 +348,6 @@ select{max-width:100%;text-overflow:ellipsis}
         <div class="sugg" id="toSugg" hidden></div>
         <label for="tripSoc">Battery now <span class="estimate">ESTIMATE</span> <span class="val" id="tripSocVal">60%</span></label>
         <input type="range" id="tripSoc" min="1" max="100" value="60">
-        <div class="row">
-          <div><label for="hwy">Highway speed</label>
-            <select id="hwy"><option value="">Follow road speeds</option><option>80</option><option>90</option><option>100</option><option>110</option><option>120</option></select></div>
-          <div><label class="check" style="margin-top:28px"><input type="checkbox" id="acOn" checked> A/C on</label></div>
-        </div>
       </div>
       <div id="simOnly">
         <label for="route">Route</label>
@@ -320,6 +371,8 @@ select{max-width:100%;text-overflow:ellipsis}
         <label class="check"><input type="checkbox" id="realStations" checked> Use real stations near me</label>
         <p class="muted small" id="realNote">Real stations from OpenStreetMap (free community data, worldwide) with real road distances (OSRM). Many entries don't list plug type or power: those are marked "check first".</p>
       </div>
+      <details class="more" id="prefsBox">
+        <summary>⚙ Preferences <small>reserve, charge level, speed, A/C</small></summary>
       <div class="row">
         <div><label for="reserve">Keep in reserve <span class="val" id="reserveVal">10%</span></label><input type="range" id="reserve" min="5" max="30" value="10"></div>
         <div><label for="target">Charge up to <span class="val" id="targetVal">80%</span></label><input type="range" id="target" min="50" max="100" step="5" value="80"></div>
@@ -328,6 +381,12 @@ select{max-width:100%;text-overflow:ellipsis}
       <div class="seg" id="preset" role="group" aria-label="Preference">
         <button data-p="balanced" class="on">Balanced</button><button data-p="fastest">Fastest</button><button data-p="cheapest">Cheapest</button><button data-p="reliable">Reliable</button>
       </div>
+        <div class="row">
+          <div><label for="hwy">Highway speed</label>
+            <select id="hwy"><option value="">Follow road speeds</option><option>80</option><option>90</option><option>100</option><option>110</option><option>120</option></select></div>
+          <div><label class="check" style="margin-top:28px"><input type="checkbox" id="acOn" checked> A/C on</label></div>
+        </div>
+      </details>
       <div id="simControls">
         <div class="controls">
           <button class="btn primary" id="play">▶ Start ride</button>
@@ -341,9 +400,8 @@ select{max-width:100%;text-overflow:ellipsis}
       <div id="tripControls" hidden>
         <div class="controls"><button class="btn primary" id="planBtn">🧭 Plan trip</button>
           <button class="btn mic-btn" id="micPlan" title="Speak instead of typing" aria-label="Speak a command">🎤 Speak</button>
-          <button class="btn mic-btn" id="convPlan" title="Hands-free two-way voice chat: you speak, Volt answers by voice" aria-label="Talk to Volt" aria-pressed="false">🗣 Talk to Volt</button></div>
+          </div>
         <div class="reply" id="tripReply" hidden></div>
-        <p class="muted small">Route: OSRM · places: OpenStreetMap (Nominatim/Photon) · chargers along the route: OpenStreetMap (+ Open Charge Map with a free key). All free.</p>
       </div>
       <div id="liveControls" hidden>
         <div class="controls"><button class="btn primary" id="liveBtn">📍 Start live tracking</button></div>
@@ -385,11 +443,15 @@ select{max-width:100%;text-overflow:ellipsis}
       <p class="muted" style="font-size:12px;margin:8px 0 0" id="counts"></p>
     </section>
 
-    <section class="card" aria-label="Decision log">
+    <details class="more card about">
+      <summary>ℹ️ Details: decision log, data sources, limits</summary>
+    <section aria-label="Decision log">
       <h3>Decision log</h3>
       <div class="log" id="log"><p class="empty">Every time the best stop changes, it is noted here with the reason.</p></div>
     </section>
+        <p class="muted small">Route: OSRM · places: OpenStreetMap (Nominatim/Photon) · chargers along the route: OpenStreetMap (+ Open Charge Map with a free key). All free.</p>
     <p class="muted" style="font-size:11px;margin:0 2px 8px">Battery levels shown during trips are estimates from distance, speed and the car model, not read from your car; charger availability is not verified (no open live feed in India). Demo mode: stations, prices, traffic and the live plug feed are synthetic. Queue waits come from a decision tree trained on synthetic sessions (<span id="modelVer">–</span>). Not for real navigation.</p>
+    </details>
   </aside>
   <div id="mapwrap">
     <div id="map" aria-label="Map"></div>
@@ -877,7 +939,7 @@ function setMode(mode) {
     setStationSet([...TRIP.stations.values()]);
     $("progText").textContent = "no trip yet";
     $("alert").className = "alert ok";
-    $("alert").textContent = TRIP.plan ? TRIP.plan.alert.message : "Type where you're going, or tap 🎤 Speak next to 🧭 Plan trip (e.g. ‘going to Mysore, 40% battery’).";
+    $("alert").textContent = TRIP.plan ? TRIP.plan.alert.message : "Tap the Volt button and say where you're going, e.g. ‘Mysore Palace, I have 40% battery’. Or type it above.";
     if (TRIP.plan) drawPlan(TRIP.plan, false);
     tripDash();
   } else {
@@ -1569,6 +1631,7 @@ function bubble(cls, text) {
 function showReply(cls, text) {
   const r = $("tripReply"); r.hidden = false; r.className = "reply" + (cls === "me" ? " me" : ""); r.textContent = (cls === "me" ? "🗣 " : "") + text;
   $("chatLast").textContent = text;
+  const v = $("voltSay"); v.hidden = false; v.className = "volt-say" + (cls === "me" ? " me" : ""); v.textContent = (cls === "me" ? "You: " : "") + text;
   if ($("chatCard").hidden && cls !== "me") $("chatUnread").hidden = false;
 }
 const bot = (t) => { showReply("bot", t); return bubble("bot", t); };
@@ -1620,6 +1683,7 @@ function listen(btnId) {
     if ($("micState").textContent === "Listening…") $("micState").textContent = "Tap 🎤 and speak, or type";
     if (MIC.interim) { MIC.interim.remove(); MIC.interim = null; }
     if (!heard && $("tripReply").textContent === "🗣 Listening…") $("tripReply").hidden = true;
+    if (!heard && $("voltSay").textContent === "You: Listening…" && !CONV.on) $("voltSay").hidden = true;
   };
   try { rec.start(); } catch (_) { MIC.on = false; micUi(false); toast("Microphone is busy: try again."); }
 }
@@ -1692,6 +1756,7 @@ function convSet(st) {
   CONV.state = st;
   const b = $("convState"); b.dataset.s = st;
   b.textContent = st === "listening" && !convMicOn() ? "✎ Your turn · type" : CONV_LABEL[st];
+  voltUi(st);
 }
 if (!SR) { $("convMic").checked = false; $("convMic").disabled = true; }
 
@@ -1708,7 +1773,6 @@ function convOn() {
   if (MIC.on) { try { MIC.rec.stop(); } catch (_) {} }
   Object.assign(CONV, { on: true, empty: 0, blocked: false, busy: false });
   $("convBtn").classList.add("on"); $("convBtn").setAttribute("aria-pressed", "true");
-  $("convPlan").classList.add("on"); $("convPlan").textContent = "■ End Volt chat";
   setChat(true); convWakeLock(true);
   if (!VOICE.on) setVoice(true, false);           // a voice conversation answers by voice (switch off any time)
   if (convMicOn() && navigator.mediaDevices) {     // ask for the mic now, inside the tap (iOS / Android need the gesture)
@@ -1727,10 +1791,22 @@ function convOff() {
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   convWakeLock(false); convSet("idle");
   $("convBtn").classList.remove("on"); $("convBtn").setAttribute("aria-pressed", "false");
-  $("convPlan").classList.remove("on"); $("convPlan").textContent = "🗣 Talk to Volt";
 }
 $("convBtn").onclick = () => (CONV.on ? convOff() : convOn());
-$("convPlan").onclick = () => $("convBtn").click();
+const VOLT_TEXT = { idle: ["Talk to Volt", "Tap, then just speak. Volt answers out loud."], listening: ["Listening…", "Go ahead, I'm listening."],
+  thinking: ["Thinking…", "Working on it."], speaking: ["Volt is speaking", "Tap the button to interrupt."],
+  sleeping: ["Sleeping", "Say “Hey Volt”, or tap the button."] };
+function voltUi(st) {
+  const o = $("voltOrb"); o.dataset.s = st; o.setAttribute("aria-pressed", st !== "idle");
+  const t = st === "listening" && !convMicOn() ? ["Your turn", "Type below: the mic is off."] : VOLT_TEXT[st];
+  $("voltTitle").textContent = t[0]; $("voltSub").textContent = t[1]; $("voltEnd").hidden = st === "idle";
+  if (st === "idle") $("voltSay").hidden = true;
+}
+$("voltOrb").onclick = () => {
+  if (!CONV.on) convOn(); else if (CONV.state === "speaking") convInterrupt(); else if (CONV.state === "sleeping") convWake("");
+  else if (!convMicOn()) setChat(true); else convOff();
+};
+$("voltEnd").onclick = () => convOff();
 $("convState").onclick = () => { if (CONV.state === "speaking") convInterrupt(); else if (CONV.state === "sleeping") convWake(""); };
 $("convMic").onchange = () => {
   if (!CONV.on) return;
