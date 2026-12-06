@@ -72,7 +72,7 @@ class TripRequest(BaseModel):
     hour: int = Field(12, ge=0, le=23)
     minute: int = Field(0, ge=0, le=59)
     day: int = Field(2, ge=0, le=6)
-    corridor_km: float = Field(5, ge=1, le=25)
+    corridor_km: float = Field(20, ge=1, le=25)
     route: Optional[RouteIn] = None
     stations: Optional[List[StationIn]] = Field(None, max_length=3000)
     stations_label: str = Field("provided", max_length=80)
