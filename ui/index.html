@@ -1740,13 +1740,15 @@ $("examples").addEventListener("click", (e) => { const b = e.target.closest(".ch
 // <volt-words>
 const VOLT = (() => {
   const NAME = ["chiku", "chikoo", "cheeku", "cheekoo", "chikku", "chicku", "chikku", "cheeko", "chico", "chiko", "chikko", "chuku",
-    "cheekue", "chikhu", "chiqu", "chikau", "tiku", "teeku", "shiku", "chika"];
+    "cheekue", "chikhu", "chiqu", "chikau", "tiku", "teeku", "shiku", "chika", "kiku", "piku", "cuckoo", "chuckoo", "chukku",
+    "chikki", "cheekoo", "sheeku", "shikoo", "chiku's", "chikus", "chhiku", "jiku", "chicko", "cheekh", "chikoos"];
   const HEY = ["hey", "hi", "high", "hii", "hello", "hay", "hai", "helo", "hallo", "ok", "okay", "a", "ay", "yo", "oye"];
   const STOP = ["stop", "stopp", "stap", "stob", "stops"];
   const FILLER = ["um", "umm", "uh", "uhh", "hmm", "hm", "mm", "mmm", "ah", "aah", "er", "erm", "huh", "oh"];
   const KEEP = ["ok", "no", "ha", "na"];
   const norm = (t) => (t || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim()
-    .replace(/\b(?:chee|chi|chea|chih) ?(?:koo|ku|ko|coo|cu|kou)\b/g, "chiku");   // "chee koo" heard as two words
+    .replace(/\b(?:chee|chi|chea|chih|she|shi) ?(?:koo|ku|ko|coo|cu|kou|kuh)\b/g, "chiku")   // "chee koo" heard as two words
+    .replace(/\bhi(?:chiku|cheeku|chikoo)\b/g, "hi chiku").replace(/\b(?:hike you|hi q|hai q|hey q)\b/g, "hi chiku");
   const words = (t) => norm(t).split(" ").filter(Boolean);
   const isName = (w) => NAME.includes(w);
   // "stop chiku", "volt stop", "volt, please stop": a stop word with the bot's name at most 2 words away
@@ -1853,7 +1855,7 @@ $("voltEnd").onclick = () => { convOff(); try { localStorage.setItem("cw-chiku-a
 // Like Siri: Chiku introduces itself, then waits quietly for "Hi Chiku" (sleeping state, mic on).
 // Browsers only allow sound and the mic after the first tap, so the spoken intro plays on the first tap anywhere;
 // if the mic was already allowed on an earlier visit, Chiku listens for "Hi Chiku" straight away. ✕ turns it off.
-const CHIKU_INTRO = "Hi, I'm Chiku, your voice assistant in Chargewise. Just say “Hi Chiku” whenever you need me.";
+const CHIKU_INTRO = "Hi, I'm Chiku, your voice assistant in Chargewise. You can talk to me and tell me where you want to go, and I'll guide you. Just say “Hi Chiku” whenever you need me.";
 function chikuWait(intro) {
   if (!CONV.on) { Object.assign(CONV, { on: true, empty: 0, blocked: false, busy: false }); $("convBtn").classList.add("on"); convWakeLock(true); }
   if (!VOICE.on) setVoice(true, false);
@@ -1864,6 +1866,7 @@ function chikuWait(intro) {
 async function chikuOnLoad() {
   try { if (localStorage.getItem("cw-chiku-auto") === "0") return; } catch (_) {}
   showReply("bot", CHIKU_INTRO);
+  $("voltTitle").textContent = "Hi, I'm Chiku 👋"; $("voltSub").textContent = "Tap anywhere to start. Then just say “Hi Chiku”.";
   if (!SR) return;
   try { if (navigator.permissions && (await navigator.permissions.query({ name: "microphone" })).state === "granted") chikuWait(false); } catch (_) {}
   const first = (e) => {
@@ -1945,6 +1948,7 @@ function convStartRec() {
   rec.onresult = (e) => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i], alt = r[0];
+      if (CONV.state === "sleeping") $("voltSub").textContent = `Heard “${alt.transcript.trim()}”. Say “Hi Chiku”.`;
       if (!r.isFinal) { if (CONV.state === "listening") { convArmSilence(); showReply("me", alt.transcript + "…"); } continue; }
       convHeard(alt.transcript, alt.confidence);
     }
@@ -2171,7 +2175,10 @@ window.addEventListener("resize", dashStick);
 const OB = { step: 0, vehicle: "mg-zs-ev", soc: 35, mode: "trip", route: "mysuru-highway" };
 function obStore(v) { try { if (v === undefined) return localStorage.getItem("cw-onboarded"); localStorage.setItem("cw-onboarded", v); } catch (_) { return null; } }
 function obOpen() { OB.step = 0; OB.vehicle = $("vehicle").value || OB.vehicle; $("ob").hidden = false; obRender(); $("obNext").focus(); }
-function obClose() { $("ob").hidden = true; obStore("1"); }
+function obClose() {
+  $("ob").hidden = true; obStore("1");
+  if (!VOICE.introDone) { ttsUnlock(); setTimeout(() => chikuWait(true), 50); }   // the tap that closes the welcome screen starts Chiku
+}
 function obRender() {
   [...$("obDots").children].forEach((d, i) => d.classList.toggle("on", i <= OB.step));
   $("obBack").style.visibility = OB.step ? "visible" : "hidden";
