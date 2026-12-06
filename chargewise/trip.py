@@ -302,6 +302,14 @@ def plan(req: TripRequest) -> Dict:
         ok = [r for r in ranked if r["eligibility"] != "excluded" and r["arrival_pct"] >= req.reserve_pct
               and r["along_km"] < prof.length - 1 and (leg == 0 or r["along_km"] > cur_km + 1.5)]
         pool = [r for r in ok if r["eligibility"] == "eligible"] or ok
+        if not pool and leg == 0:
+            # battery already too low to keep the reserve: go to the nearest charger you can still reach
+            hard = ("No compatible", "Reported offline", "Private", "Closed")
+            pool = sorted([r for r in ranked if not any(c.startswith(hard) for c in r.get("cons", [])) and r["arrival_pct"] > 2
+                           and r["along_km"] < prof.length - 1], key=lambda r: r["road_km"])[:1]
+            if pool:
+                warnings.append(f"Battery is very low: go straight to {pool[0]['name']} "
+                                f"({pool[0]['road_km']:.0f} km); you'd arrive with about {pool[0]['arrival_pct']:.0f}%.")
         if not pool:
             status = "infeasible"
             reach = cur_km + max(0.0, (cur_soc - req.reserve_pct) / 100 * cap) / (avg_whkm * SAFETY / 1000)

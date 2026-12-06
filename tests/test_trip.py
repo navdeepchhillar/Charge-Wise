@@ -280,7 +280,7 @@ def test_faster_cruise_and_ac_change_the_energy(offline_trip):
 
 
 def test_hopeless_trip_is_infeasible_and_says_why(offline_trip):
-    p = trip.plan(_req(soc=11))
+    p = trip.plan(_req(soc=3))
     assert p["status"] == "infeasible" and p["alert"]["level"] == "stranded" and "No usable charger" in p["alert"]["message"]
 
 
@@ -581,3 +581,9 @@ def test_one_stop_charges_enough_to_stay_above_the_threshold(offline_trip):
     need = trip.plan(_req(soc=95))["energy"]["kwh_needed"] / data.VEHICLES["nexon-ev"]["battery_kwh"] * 100
     p = trip.plan(_req(soc=round(need + 15, 1)))
     assert len(p["stops"]) == 1 and p["arrival"]["pct"] >= 20
+
+
+def test_very_low_battery_still_gets_the_nearest_charger(offline_trip):
+    p = trip.plan(_req(soc=11))           # below reserve + margin: the reserve can't be kept
+    assert p["stops"] and p["stops"][0]["arrival_pct"] > 0
+
