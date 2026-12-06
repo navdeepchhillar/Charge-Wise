@@ -575,3 +575,9 @@ def test_airport_routes_to_the_terminal_not_the_runway(monkeypatch):
     monkeypatch.setattr(geocode, "_photon", lambda q, near, country=None: [])
     r = geocode.geocode("Delhi airport")["results"][0]
     assert (r["lat"], r["lng"]) == (28.5512, 77.0812) and r["terminal"] == "Terminal 3"
+
+
+def test_one_stop_charges_enough_to_stay_above_the_threshold(offline_trip):
+    need = trip.plan(_req(soc=95))["energy"]["kwh_needed"] / data.VEHICLES["nexon-ev"]["battery_kwh"] * 100
+    p = trip.plan(_req(soc=round(need + 15, 1)))
+    assert len(p["stops"]) == 1 and p["arrival"]["pct"] >= 20
