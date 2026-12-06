@@ -197,7 +197,7 @@ class ChatIn(BaseModel):
 
 @app.post("/api/chat")
 def chat(body: ChatIn):
-    """Conversation mode ("Volt"): a reply of at most 2 sentences from the free LLM, using only facts in `state`.
+    """Conversation mode ("Chiku"): a reply of at most 2 sentences from the free LLM, using only facts in `state`.
     No key, a 6 s timeout or a 429 -> the rule-based reply (`applied`) so the mode keeps working."""
     state = body.state if body.state and len(json.dumps(body.state)) <= 4000 else {}
     reply = llm.chat(body.text, body.applied, state)
@@ -212,7 +212,7 @@ class TtsIn(BaseModel):
 
 @app.post("/api/tts")
 def text_to_speech(body: TtsIn):
-    """Volt's voice as WAV (free Groq / Gemini TTS). 503 = no voice available: the page uses the browser's voice."""
+    """Chiku's voice as WAV (free Groq / Gemini TTS). 503 = no voice available: the page uses the browser's voice."""
     audio = tts.speak(body.text)
     if not audio:
         raise HTTPException(503, "server voice unavailable")

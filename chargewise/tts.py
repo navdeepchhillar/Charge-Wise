@@ -1,4 +1,4 @@
-"""Server-side voice for Volt: text -> WAV audio, with the free keys the app already uses.
+"""Server-side voice for Chiku: text -> WAV audio, with the free keys the app already uses.
 
 Phone browsers' built-in speech (speechSynthesis) is often silent or routed to the earpiece after the mic was
 used, so the page plays this audio in a normal <audio> element instead and only falls back to speechSynthesis
@@ -19,7 +19,7 @@ import urllib.request
 import wave
 from typing import Dict, List, Optional, Tuple
 
-GROQ_TTS = (("canopylabs/orpheus-v1-english", "troy"),)
+GROQ_TTS = (("canopylabs/orpheus-v1-english", "hannah"),)   # soft female voice
 GEMINI_TTS = ("gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts", "gemini-2.5-pro-preview-tts")
 _bad: set = set()                       # models that answered 400/403/404: skipped until a cold start
 last_error: Dict[str, str] = {}         # shown in /api/health (no keys, only the provider's message)
@@ -65,7 +65,7 @@ def _groq(text: str) -> Optional[bytes]:
         return None
     models: List[Tuple[str, str]] = list(GROQ_TTS)
     if os.environ.get("GROQ_TTS_MODEL"):
-        models = [(os.environ["GROQ_TTS_MODEL"], os.environ.get("GROQ_TTS_VOICE", "troy"))]
+        models = [(os.environ["GROQ_TTS_MODEL"], os.environ.get("GROQ_TTS_VOICE", "hannah"))]
     for model, voice in models:
         if model in _bad:
             continue
@@ -93,9 +93,9 @@ def _gemini(text: str) -> Optional[bytes]:
             continue
         try:
             raw, _ = _post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                           {"contents": [{"parts": [{"text": "Say in a friendly, clear voice: " + text}]}],
+                           {"contents": [{"parts": [{"text": "Say this softly and politely, in a warm, gentle young woman's voice: " + text}]}],
                             "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
-                                "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": os.environ.get("GEMINI_TTS_VOICE", "Kore")}}}}},
+                                "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": os.environ.get("GEMINI_TTS_VOICE", "Achernar")}}}}},
                            {"x-goog-api-key": key}, timeout=20)
             part = json.loads(raw)["candidates"][0]["content"]["parts"][0]["inlineData"]
             m = re.search(r"rate=(\d+)", part.get("mimeType", ""))
