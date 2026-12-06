@@ -324,7 +324,7 @@ def plan(req: TripRequest) -> Dict:
         back_kwh = dkm / 2 * energy.interp(req.vehicle_id, 30, req.ac) / 1000 * SAFETY
         rest_need = (prof.kwh_between(s_along, prof.length) + back_kwh) / cap * 100
         arrive_pct = best["arrival_pct"]
-        want = rest_need + req.reserve_pct + 8          # +8%: the battery is only an estimate
+        want = rest_need + max(req.reserve_pct, req.charge_below_pct) + 8   # +8%: the battery is only an estimate
         charge_to = min(req.target_pct, math.ceil(want / 5) * 5) if want <= req.target_pct else req.target_pct
         if want > req.target_pct:
             # can the next leg find a stop if we only go to the target? if not, charge more (up to 100%)

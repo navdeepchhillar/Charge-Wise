@@ -91,19 +91,23 @@ ul.why li.con::before{content:"!";color:var(--warn);left:4px}
 .empty{color:var(--muted);font-size:13px}
 #mapwrap{position:relative}
 /* ── Google-Maps-style navigation: green turn banner on top, ETA strip at the bottom, directions list ── */
-.navbanner{position:absolute;top:10px;left:56px;z-index:1001;width:min(380px,calc(100% - 300px));min-width:250px;
-  background:#0f6b45;color:#fff;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.35);overflow:hidden;font-family:Manrope,system-ui,sans-serif}
-.navbanner .nb-main{display:flex;align-items:center;gap:14px;padding:12px 16px}
-.navbanner .nb-ico{flex:none;width:46px;height:46px;display:grid;place-items:center}
-.navbanner .nb-ico svg{width:42px;height:42px}
-.navbanner .nb-dist{font-size:26px;font-weight:800;line-height:1}
-.navbanner .nb-text{font-size:16px;font-weight:600;line-height:1.25;margin-top:3px}
-.navbanner .nb-then{background:#0a5034;padding:6px 16px;font-size:13px;display:flex;align-items:center;gap:8px}
-.navbanner .nb-then svg{width:18px;height:18px}
+.navbanner{position:absolute;top:10px;left:52px;z-index:1001;width:min(290px,calc(100% - 64px));
+  background:#0f6b45;color:#fff;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.3);overflow:hidden;font-family:Manrope,system-ui,sans-serif}
+.navbanner .nb-main{display:flex;align-items:center;gap:10px;padding:8px 12px}
+.navbanner .nb-ico{flex:none;width:32px;height:32px;display:grid;place-items:center}
+.navbanner .nb-ico svg{width:30px;height:30px}
+.navbanner .nb-dist{font-size:18px;font-weight:800;line-height:1.1}
+.navbanner .nb-text{font-size:13px;font-weight:600;line-height:1.25;opacity:.95;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.navbanner .nb-then{background:#0a5034;padding:4px 12px;font-size:12px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.navbanner .nb-then svg{width:14px;height:14px;flex:none}
+/* while navigating, the battery panel tucks below the banner on narrow screens instead of sitting under it */
+@media (max-width:900px){#mapwrap.navigating .dash{display:none}}   /* battery is in the bottom bar */
 .etabar{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:1001;background:#fff;color:#1f2a24;border-radius:999px;
   box-shadow:0 4px 16px rgba(0,0,0,.3);padding:8px 8px 8px 18px;display:flex;align-items:center;gap:12px;font-family:Manrope,system-ui,sans-serif;white-space:nowrap}
-.etabar b{color:#0f8a4f;font-size:20px}
+.etabar b{color:#0f8a4f;font-size:17px}
 .etabar span{color:#5a6660;font-size:14px}
+.etabar .batt{font-weight:700;font-size:13px;color:#0f6b45;background:#e6f4ec;border-radius:999px;padding:4px 10px}
+.etabar .batt.low{color:#fff;background:#d93025}
 .etabar button{border:0;border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer}
 .etabar .go{background:#1a73e8;color:#fff}
 .etabar .end{background:#d93025;color:#fff}
@@ -730,7 +734,7 @@ aside::-webkit-scrollbar{width:8px}aside::-webkit-scrollbar-thumb{background:#d9
       <div class="nb-main"><div class="nb-ico" id="nbIco"></div><div><div class="nb-dist" id="nbDist"></div><div class="nb-text" id="nbText"></div></div></div>
       <div class="nb-then" id="nbThen" hidden></div>
     </div>
-    <div class="etabar" id="etaBar" hidden><div><b id="ebMin"></b> <span id="ebRest"></span></div><button class="go" id="ebGo">▲ Start</button><button class="end" id="ebEnd" hidden>Exit</button></div>
+    <div class="etabar" id="etaBar" hidden><div><b id="ebMin"></b> <span id="ebRest"></span></div><span class="batt" id="ebBatt"></span><button class="go" id="ebGo">▲ Start</button><button class="end" id="ebEnd" hidden>Exit</button></div>
     <button class="btn small follow" id="follow" aria-pressed="true">◎ Following car</button>
     <section class="dash" id="dash" aria-label="Live dashboard">
       <div class="dash-top"><b id="socNow">35%</b> <span class="muted">battery</span> <span class="estimate" id="estTag" hidden>EST.</span>
@@ -1676,17 +1680,23 @@ function navUpdate() {
   const p = TRIP.plan, st = TRIP.steps || [];
   const show = S.mode === "trip" && !!p;
   $("navBanner").hidden = !show || !st.length; $("etaBar").hidden = !show;
+  $("mapwrap").classList.toggle("navigating", show && !!st.length);
   if (!show) return;
   const total = TRIP._cums && TRIP._cums.path === TRIP.route.path ? TRIP._cums.v[TRIP._cums.v.length - 1] : p.route.distance_km;
   const left = Math.max(0, total - (TRIP.progress || 0));
   const min = Math.round(p.route.remaining_min * left / Math.max(0.1, p.route.remaining_km));
   const arr = new Date(Date.now() + (min + ((p.arrival && p.arrival.charging_min) || 0)) * 60000);
   $("ebMin").textContent = fmtMin(min); $("ebRest").textContent = `· ${fmtDist(left)} · ${pad(arr.getHours())}:${pad(arr.getMinutes())}`;
+  const ap = p.arrival ? Math.round(p.arrival.pct) : null, low = ap != null && ap < +$("chargeBelow").value;
+  $("ebBatt").textContent = `🔋 ${Math.round(TRIP.soc)}%` + (ap != null ? ` → ${ap}%` : "");
+  $("ebBatt").className = "batt" + (low ? " low" : "");
+  $("ebBatt").title = "battery now → on arrival (estimated)";
   $("ebGo").hidden = TRIP.active; $("ebEnd").hidden = !TRIP.active;
   const i = nextStepIdx(); if (i < 0) return;
   const s = st[i], d = Math.max(0, s.at_km - (TRIP.progress || 0));
   $("nbIco").innerHTML = turnIcon(s);
   $("nbDist").textContent = i === 0 ? fmtDist(s.km) : fmtDist(d);
+  $("nbDist").title = "distance to this turn";
   $("nbText").textContent = s.text;
   const n = st[i + 1];
   $("nbThen").hidden = !n || (n.at_km - s.at_km) > 0.5;
@@ -1766,7 +1776,7 @@ $("simSpeeds").addEventListener("click", (e) => {
 function startTripRide(sim) {
   if (!TRIP.plan) { say("Plan a trip first: tell me where you're going."); return; }
   if (TRIP.active) stopTripRide(true);
-  TRIP.active = true; TRIP.sim = sim; TRIP.km = 0; TRIP.last = null; TRIP.lastT = 0; TRIP.offCount = 0; TRIP.lowWarned = false;
+  TRIP.active = true; TRIP.sim = sim; TRIP.km = 0; TRIP.last = null; TRIP.lastT = 0; TRIP.offCount = 0; TRIP.lowWarned = false; TRIP.belowAsked = false;
   TRIP.lastReplan = TRIP.lastStatus = performance.now();
   trail.setLatLngs([]).addTo(map);
   setFollow(true);
@@ -1874,6 +1884,12 @@ function onTripFix(pt, speedMs, t, speedup = 1) {
     const toStop = s1.along_km - pr.km;
     if (toStop <= 5 && !TRIP.approachChecked.has(s1.station.id)) { TRIP.approachChecked.add(s1.station.id); checkStatus(true); }
     if (toStop <= 0.25 && !TRIP.arrived.has(s1.station.id)) { arriveStop(s1); return; }
+  }
+  // battery first: once it drops below your "find a charger below" level with no stop ahead, add the best charger
+  if (!s1 && TRIP.soc <= +$("chargeBelow").value && !TRIP.belowAsked) {
+    TRIP.belowAsked = true; TRIP.wantStop = true; TRIP.lastReplan = now;
+    say(`Battery is at about ${Math.round(TRIP.soc)} percent, below your ${$("chargeBelow").value} percent level. Finding a charger on the way.`, { force: true });
+    planTrip({ replan: true, force: true, reason: "battery dropped below your charging level" }); return;
   }
   if (TRIP.soc <= +$("reserve").value + 5 && !TRIP.lowWarned) {
     TRIP.lowWarned = true;
