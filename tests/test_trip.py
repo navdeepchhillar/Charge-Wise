@@ -587,3 +587,8 @@ def test_very_low_battery_still_gets_the_nearest_charger(offline_trip):
     p = trip.plan(_req(soc=11))           # below reserve + margin: the reserve can't be kept
     assert p["stops"] and p["stops"][0]["arrival_pct"] > 0
 
+
+
+def test_asked_for_stop_is_marked_optional_and_says_so(offline_trip):
+    p = trip.plan(_req(soc=95, want_stop=True))
+    assert p["stops"][0]["optional"] and "as you asked" in p["alert"]["message"]
