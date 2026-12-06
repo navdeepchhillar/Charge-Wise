@@ -57,9 +57,40 @@ def enabled() -> Optional[str]:
     return None
 
 
+GROQ = "https://api.groq.com/openai/v1"
+GROQ_PREFERRED = ("llama-3.3-70b-versatile", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant")
+_groq_pick: Dict[str, str] = {}
+
+
+def groq_model() -> str:
+    """GROQ_MODEL if set; else the first preferred model Groq still serves (Groq retires models over time)."""
+    if os.environ.get("GROQ_MODEL"):
+        return os.environ["GROQ_MODEL"]
+    if "m" not in _groq_pick:
+        pick = GROQ_PREFERRED[0]
+        try:
+            r = net.get_json(f"{GROQ}/models", ttl=6 * 3600, timeout=5, retries=0,
+                             headers={"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"})
+            ids = [m.get("id", "") for m in r.data.get("data", []) if m.get("active", True)]
+            chat = [i for i in ids if not re.search(r"whisper|guard|tts|playai|orpheus|prompt|compound", i)]
+            pick = next((m for m in GROQ_PREFERRED if m in ids), chat[0] if chat else pick)
+        except (net.UpstreamError, KeyError, TypeError, AttributeError):
+            return pick                                   # not cached: try the list again next time
+        _groq_pick["m"] = pick
+    return _groq_pick["m"]
+
+
+def _reasoning_low(body: Dict) -> None:
+    """gpt-oss models think before answering: keep it short and leave room for the answer itself."""
+    if "gpt-oss" in body["model"]:
+        body["reasoning_effort"] = "low"
+        body["max_tokens"] = max(body["max_tokens"], 800)
+
+
 def _chat(base: str, key: str, model: str, prompt: str) -> str:
     body = {"model": model, "temperature": 0, "max_tokens": 300,
             "response_format": {"type": "json_object"}, "messages": [{"role": "user", "content": prompt}]}
+    _reasoning_low(body)
     r = net.get_json(f"{base.rstrip('/')}/chat/completions", body=json.dumps(body).encode(), ttl=3600, timeout=6,
                      retries=1, headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
     return r.data["choices"][0]["message"]["content"]
@@ -69,8 +100,7 @@ def _ask(text: str, context: Optional[Dict] = None) -> str:
     prompt = PROMPT % (", ".join(sorted(INTENTS)), ", ".join(data.VEHICLES), json.dumps(context or {}), json.dumps(text))
     kind = enabled()
     if kind == "groq":
-        return _chat("https://api.groq.com/openai/v1", os.environ["GROQ_API_KEY"],
-                     os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"), prompt)
+        return _chat(GROQ, os.environ["GROQ_API_KEY"], groq_model(), prompt)
     if kind == "gemini":
         model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
         body = {"contents": [{"parts": [{"text": prompt}]}],
@@ -157,11 +187,11 @@ def _reply_text(prompt: str) -> str:
                          headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
         return r.data["candidates"][0]["content"]["parts"][0]["text"]
     if kind == "groq":
-        base, key, model = ("https://api.groq.com/openai/v1", os.environ["GROQ_API_KEY"],
-                            os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"))
+        base, key, model = GROQ, os.environ["GROQ_API_KEY"], groq_model()
     else:
         base, key, model = os.environ["LLM_BASE_URL"], os.environ["LLM_API_KEY"], os.environ.get("LLM_MODEL", "gpt-4o-mini")
     body = {"model": model, "temperature": 0.3, "max_tokens": 120, "messages": [{"role": "user", "content": prompt}]}
+    _reasoning_low(body)
     r = net.get_json(f"{base.rstrip('/')}/chat/completions", body=json.dumps(body).encode(), ttl=0, timeout=6,
                      retries=0, headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
     return r.data["choices"][0]["message"]["content"]
