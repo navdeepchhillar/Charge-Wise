@@ -90,6 +90,32 @@ ul.why li.con::before{content:"!";color:var(--warn);left:4px}
 .muted{color:var(--muted)}
 .empty{color:var(--muted);font-size:13px}
 #mapwrap{position:relative}
+/* ── Google-Maps-style navigation: green turn banner on top, ETA strip at the bottom, directions list ── */
+.navbanner{position:absolute;top:10px;left:56px;z-index:1001;width:min(380px,calc(100% - 300px));min-width:250px;
+  background:#0f6b45;color:#fff;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.35);overflow:hidden;font-family:Manrope,system-ui,sans-serif}
+.navbanner .nb-main{display:flex;align-items:center;gap:14px;padding:12px 16px}
+.navbanner .nb-ico{flex:none;width:46px;height:46px;display:grid;place-items:center}
+.navbanner .nb-ico svg{width:42px;height:42px}
+.navbanner .nb-dist{font-size:26px;font-weight:800;line-height:1}
+.navbanner .nb-text{font-size:16px;font-weight:600;line-height:1.25;margin-top:3px}
+.navbanner .nb-then{background:#0a5034;padding:6px 16px;font-size:13px;display:flex;align-items:center;gap:8px}
+.navbanner .nb-then svg{width:18px;height:18px}
+.etabar{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:1001;background:#fff;color:#1f2a24;border-radius:999px;
+  box-shadow:0 4px 16px rgba(0,0,0,.3);padding:8px 8px 8px 18px;display:flex;align-items:center;gap:12px;font-family:Manrope,system-ui,sans-serif;white-space:nowrap}
+.etabar b{color:#0f8a4f;font-size:20px}
+.etabar span{color:#5a6660;font-size:14px}
+.etabar button{border:0;border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer}
+.etabar .go{background:#1a73e8;color:#fff}
+.etabar .end{background:#d93025;color:#fff}
+.dirs{margin-top:8px}
+.dirs summary{cursor:pointer;font-weight:700}
+.dirs ol{list-style:none;padding:0;margin:8px 0 0;max-height:300px;overflow-y:auto}
+.dirs li{display:flex;gap:10px;align-items:flex-start;padding:8px 2px;border-bottom:1px solid var(--line)}
+.dirs li svg{flex:none;width:22px;height:22px;opacity:.85}
+.dirs li.cur{background:rgba(15,138,79,.12);border-radius:8px}
+.dirs li small{display:block;opacity:.7}
+.navbanner[hidden],.etabar[hidden],.navbanner .nb-then[hidden],.etabar button[hidden]{display:none}
+.startdot{width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 6px rgba(26,115,232,.25),0 1px 4px rgba(0,0,0,.4)}
 #map{position:absolute;inset:0}
 .legend{position:absolute;z-index:500;bottom:16px;left:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12px;box-shadow:var(--shadow);display:flex;gap:10px;flex-wrap:wrap}
 .legend span{display:inline-flex;align-items:center;gap:4px}
@@ -619,6 +645,7 @@ aside::-webkit-scrollbar{width:8px}aside::-webkit-scrollbar-thumb{background:#d9
         <summary>⚙ Preferences <small>reserve, charge level, speed, A/C</small></summary>
       <div class="row">
         <div><label for="reserve">Keep in reserve <span class="val" id="reserveVal">10%</span></label><input type="range" id="reserve" min="5" max="30" value="10"></div>
+        <div><label for="chargeBelow">Find a charger below <span class="val" id="chargeBelowVal">20%</span></label><input type="range" id="chargeBelow" min="10" max="50" step="5" value="20"></div>
         <div><label for="target">Charge up to <span class="val" id="targetVal">80%</span></label><input type="range" id="target" min="50" max="100" step="5" value="80"></div>
       </div>
       <label>What matters most</label>
@@ -642,7 +669,7 @@ aside::-webkit-scrollbar{width:8px}aside::-webkit-scrollbar-thumb{background:#d9
         </div>
       </div>
       <div id="tripControls" hidden>
-        <div class="controls"><button class="btn primary" id="planBtn">🧭 Plan trip</button>
+        <div class="controls"><button class="btn primary" id="planBtn">🧭 Plan trip</button><button class="btn" id="addStopBtn" title="Add a charging stop on the way, even if not needed">⚡ Add charging stop</button>
           <button class="btn mic-btn" id="micPlan" hidden title="Speak instead of typing" aria-label="Speak a command">🎤 Speak</button>
           </div>
         <div class="reply" id="tripReply" hidden></div>
@@ -699,6 +726,11 @@ aside::-webkit-scrollbar{width:8px}aside::-webkit-scrollbar-thumb{background:#d9
   </aside>
   <div id="mapwrap">
     <div id="map" aria-label="Map"></div>
+    <div class="navbanner" id="navBanner" hidden aria-live="polite">
+      <div class="nb-main"><div class="nb-ico" id="nbIco"></div><div><div class="nb-dist" id="nbDist"></div><div class="nb-text" id="nbText"></div></div></div>
+      <div class="nb-then" id="nbThen" hidden></div>
+    </div>
+    <div class="etabar" id="etaBar" hidden><div><b id="ebMin"></b> <span id="ebRest"></span></div><button class="go" id="ebGo">▲ Start</button><button class="end" id="ebEnd" hidden>Exit</button></div>
     <button class="btn small follow" id="follow" aria-pressed="true">◎ Following car</button>
     <section class="dash" id="dash" aria-label="Live dashboard">
       <div class="dash-top"><b id="socNow">35%</b> <span class="muted">battery</span> <span class="estimate" id="estTag" hidden>EST.</span>
@@ -927,7 +959,7 @@ function stationPopup(id) {
 
 // ── Controls ───────────────────────────────────────────────────────────
 for (let h = 0; h < 24; h++) $("startHour").add(new Option(`${String(h).padStart(2, "0")}:00`, h, false, h === 9));
-for (const [id, out] of [["soc", "socVal"], ["reserve", "reserveVal"], ["target", "targetVal"]]) {
+for (const [id, out] of [["soc", "socVal"], ["reserve", "reserveVal"], ["target", "targetVal"], ["chargeBelow", "chargeBelowVal"]]) {
   $(id).addEventListener("input", () => {
     $(out).textContent = $(id).value + "%";
     $("reserveMark").style.left = $("reserve").value + "%";
@@ -1422,7 +1454,8 @@ function setTripOrigin(pt, label) {
   TRIP.origin = pt; TRIP.originLabel = label || "Point on map";
   $("tripFrom").value = TRIP.originLabel;
   if (originMarker) originMarker.remove();
-  originMarker = L.circleMarker(pt, { radius: 7, color: "#2563eb", fillColor: "#fff", fillOpacity: 1, weight: 3 }).addTo(map).bindTooltip("Start");
+  originMarker = L.marker(pt, { zIndexOffset: 900, icon: L.divIcon({ className: "", iconSize: [16, 16], iconAnchor: [8, 8], html: '<div class="startdot"></div>' }) })
+    .addTo(map).bindTooltip("Start: " + esc(TRIP.originLabel));
   if (!TRIP.active) { S.carFrom = S.carTo = pt; S.carT0 = performance.now(); car.setLatLng(pt); }
 }
 function gpsOnce(timeoutMs = 9000) {
@@ -1441,7 +1474,7 @@ $("tripFrom").addEventListener("input", () => { TRIP.origin = null; TRIP.originL
 // destination suggestions while typing (free geocoder, debounced)
 let suggTimer = null;
 $("tripTo").addEventListener("input", () => {
-  TRIP.dest = null; clearTimeout(suggTimer);
+  TRIP.dest = null; TRIP.wantStop = false; clearTimeout(suggTimer);
   const q = $("tripTo").value.trim();
   if (q.length < 3) { $("toSugg").hidden = true; return; }
   suggTimer = setTimeout(async () => {
@@ -1464,11 +1497,21 @@ function showSuggestions(list) {
   }));
 }
 $("planBtn").onclick = () => planTrip({ speakResult: true });
+// "add a charger on the way": the planner then adds the best stop along the route even if it isn't needed
+function addChargingStop() {
+  TRIP.wantStop = true;
+  if (!TRIP.plan) { say("Tell me where you're going first, and I'll add a charging stop on the way."); return; }
+  say("Okay, adding a charging stop on the way.");
+  planTrip({ replan: true, force: true, reason: "you asked for a charging stop" });
+}
+$("addStopBtn").onclick = addChargingStop;
+const ADD_STOP_RE = /\b(add|find|need|want|show|include|get)\b.*\b(charg\w*|ev station|station)\b.*\b(on the way|on route|on my route|along|en ?route|in between|between|stop)\b|\badd (a )?(charging )?stop\b/i;
 
 function tripBody(extra) {
   const t = nowParts();
   const b = { ...baseParams(), soc: TRIP.soc, ac: $("acOn").checked, highway_kmh: $("hwy").value ? +$("hwy").value : null,
-    hour: t.hour, minute: t.minute, day: t.day, avoid_ids: [...TRIP.avoid], sticky_next_id: TRIP.nextId, ...extra };
+    hour: t.hour, minute: t.minute, day: t.day, avoid_ids: [...TRIP.avoid], sticky_next_id: TRIP.nextId,
+    charge_below_pct: +$("chargeBelow").value, want_stop: !!TRIP.wantStop, ...extra };
   return b;
 }
 async function resolveOrigin(silent) {
@@ -1511,6 +1554,8 @@ async function planTrip(opts = {}) {
     for (const st of p.corridor.stations) TRIP.stations.set(st.id, st);
     TRIP.plan = p;
     TRIP.route = { path: p.route.path, speed_kmh: p.route.speed_kmh, source: p.route.source, destination: p.destination };
+    if (p.route.steps) { TRIP.steps = p.route.steps; TRIP.spoken = {}; }
+    else if (!replan || p.route.rerouted || p.route.path_changed) TRIP.steps = [];
     TRIP.dest = p.destination;
     if (!replan || p.route.rerouted || p.route.path_changed) {
       TRIP.idx = 0; tripDone.setLatLngs([]);
@@ -1608,6 +1653,61 @@ function drawPlan(p, fit) {
   renderPlan(p);
   tripDash();
 }
+
+// ── Turn-by-turn, like Google Maps ──
+function turnIcon(st) {
+  const m = (st && st.modifier) || "", t = (st && st.type) || "";
+  if (t === "arrive" || t === "waypoint") return '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
+  if (t === "depart") return turnIcon({ modifier: "straight" });
+  if (/roundabout|rotary/.test(t)) return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="10" r="4"/><path d="M12 22v-8M16 10h5M18 7l3 3-3 3"/></svg>';
+  if (m === "uturn") return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21V9a5 5 0 0 0-10 0v4M3 10l3 3 3-3"/></svg>';
+  const deg = { "sharp left": -135, left: -90, "slight left": -40, straight: 0, "": 0, "slight right": 40, right: 90, "sharp right": 135 }[m] || 0;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-8"/><g transform="rotate(${deg} 12 14)"><path d="M12 14V3M7 8l5-5 5 5"/></g></svg>`;
+}
+function fmtDist(km) { return km >= 1 ? (km >= 10 ? Math.round(km) : km.toFixed(1)) + " km" : Math.max(10, Math.round(km * 1000 / 10) * 10) + " m"; }
+function nextStepIdx() {
+  const st = TRIP.steps || [], prog = TRIP.progress || 0;
+  if (!st.length) return -1;
+  if (prog < 0.03 && !TRIP.active) return 0;
+  for (let i = 1; i < st.length; i++) if (st[i].at_km > prog + 0.02) return i;
+  return st.length - 1;
+}
+function navUpdate() {
+  const p = TRIP.plan, st = TRIP.steps || [];
+  const show = S.mode === "trip" && !!p;
+  $("navBanner").hidden = !show || !st.length; $("etaBar").hidden = !show;
+  if (!show) return;
+  const total = TRIP._cums && TRIP._cums.path === TRIP.route.path ? TRIP._cums.v[TRIP._cums.v.length - 1] : p.route.distance_km;
+  const left = Math.max(0, total - (TRIP.progress || 0));
+  const min = Math.round(p.route.remaining_min * left / Math.max(0.1, p.route.remaining_km));
+  const arr = new Date(Date.now() + (min + ((p.arrival && p.arrival.charging_min) || 0)) * 60000);
+  $("ebMin").textContent = fmtMin(min); $("ebRest").textContent = `· ${fmtDist(left)} · ${pad(arr.getHours())}:${pad(arr.getMinutes())}`;
+  $("ebGo").hidden = TRIP.active; $("ebEnd").hidden = !TRIP.active;
+  const i = nextStepIdx(); if (i < 0) return;
+  const s = st[i], d = Math.max(0, s.at_km - (TRIP.progress || 0));
+  $("nbIco").innerHTML = turnIcon(s);
+  $("nbDist").textContent = i === 0 ? fmtDist(s.km) : fmtDist(d);
+  $("nbText").textContent = s.text;
+  const n = st[i + 1];
+  $("nbThen").hidden = !n || (n.at_km - s.at_km) > 0.5;
+  if (n) $("nbThen").innerHTML = `Then ${turnIcon(n)} ${esc(n.text)}`;
+  document.querySelectorAll(".dirs li").forEach((li) => li.classList.toggle("cur", +li.dataset.i === i));
+  // spoken prompts during a ride: once ~500 m before, once just before the turn
+  if (TRIP.active && i > 0) {
+    TRIP.spoken = TRIP.spoken || {};
+    const k1 = i + "a", k2 = i + "b";
+    if (d <= 0.08 && !TRIP.spoken[k2]) { TRIP.spoken[k2] = TRIP.spoken[k1] = 1; say(s.text + ".", { force: true }); }
+    else if (d <= 0.5 && d > 0.15 && !TRIP.spoken[k1]) { TRIP.spoken[k1] = 1; say(`In ${fmtDist(d).replace(" m", " metres").replace(" km", " kilometres")}, ${s.text.charAt(0).toLowerCase() + s.text.slice(1)}.`, { force: true }); }
+  }
+}
+function dirsHtml() {
+  const st = TRIP.steps || [];
+  if (!st.length) return "";
+  return `<details class="dirs" open><summary>Directions · ${st.length} steps</summary><ol>${st.map((s, i) =>
+    `<li data-i="${i}">${turnIcon(s)}<div>${esc(s.text)}<small>${s.km >= 0.01 ? fmtDist(s.km) : ""}</small></div></li>`).join("")}</ol></details>`;
+}
+$("ebGo").onclick = () => startTripRide(false);
+$("ebEnd").onclick = () => { stopTripRide(); navUpdate(); };
 function statusLine(id) {
   const st = TRIP.statusById[id]; if (!st) return "";
   return `<div class="status${st.ok ? "" : " bad"}">Reported: ${esc(st.status)} · ${esc(st.note || "")} <i>(${esc(st.source)}, not verified)</i></div>`;
@@ -1636,7 +1736,9 @@ function renderPlan(p) {
     ${p.stops.length ? `<ul class="stops">${stops}<li><div class="num dest">🏁</div><div><b>${esc(p.destination.name)}</b><span>arrive ~${a.clock} with ~${Math.round(a.pct)}% (est.)${a.cost_inr ? " · charging ~₹" + a.cost_inr : ""}</span></div></li></ul>`
       : `<p class="note" style="background:var(--accent-soft);color:#09603f">No charging stop needed on this trip (estimated).</p>`}
     ${p.destination_candidates && p.destination_candidates.length ? `<p class="muted small">Not the right place? ${p.destination_candidates.map((c, i) => `<button class="chip" data-cand="${i}">${esc(c.name)}${c.distance_km != null ? " · " + c.distance_km + " km" : ""}</button>`).join(" ")}</p>` : ""}
-    <p class="muted small">${p.corridor.count} stations within ${5} km of the route · ${esc(p.corridor.source)}${p.corridor.complete === false ? " (incomplete)" : ""}</p>`;
+    ${dirsHtml()}
+    <p class="muted small">${p.corridor.count} stations within ${p.corridor.radius_km || 20} km of the route · ${esc(p.corridor.source)}${p.corridor.complete === false ? " (incomplete)" : ""}</p>`;
+  $("planBody").querySelectorAll(".dirs li").forEach((li) => (li.onclick = () => { const s = TRIP.steps[+li.dataset.i]; setFollow(false); map.setView([s.lat, s.lng], 17); }));
   $("planBody").querySelectorAll("[data-avoid]").forEach((b) => (b.onclick = () => reportIssue(b.dataset.avoid, "you reported it isn't working")));
   $("planBody").querySelectorAll("[data-cand]").forEach((b) => (b.onclick = () => { TRIP.dest = p.destination_candidates[+b.dataset.cand]; $("tripTo").value = TRIP.dest.name; planTrip({ speakResult: true }); }));
   $("gmapsBtn").href = p.google_maps_url;
@@ -1847,6 +1949,7 @@ function tripDash() {
     $("progText").textContent = `${TRIP.progress.toFixed(1)} / ${total.toFixed(1)} km`;
     $("etaNow").textContent = Math.round(p.route.remaining_min * left / Math.max(0.1, p.route.remaining_km));
   } else if (p) { $("progText").textContent = `0 / ${p.route.distance_km} km`; $("etaNow").textContent = Math.round(p.route.remaining_min); }
+  navUpdate();
 }
 
 // ── Voice output (speechSynthesis: free, built into the browser) ─────────────────────────────
@@ -1854,12 +1957,14 @@ const VOICE = { on: false, last: "", lastAt: 0, voice: null };
 var CONV = { on: false, state: "idle", capture: null, rec: null, timer: null, empty: 0 };   // conversation mode (Chiku), see below
 try { VOICE.on = localStorage.getItem("cw-voice") === "1"; } catch (_) {}
 $("voiceOut").checked = VOICE.on;
-$("voiceOut").onchange = () => setVoice($("voiceOut").checked, true);
+// the switch only mutes Chiku's voice: the voice chat keeps listening and the replies stay on screen
+$("voiceOut").onchange = () => { VOICE.muted = !$("voiceOut").checked; try { localStorage.setItem("cw-muted", VOICE.muted ? "1" : "0"); } catch (_) {} setVoice($("voiceOut").checked, true); };
+try { VOICE.muted = localStorage.getItem("cw-muted") === "1"; } catch (_) {}
 function setVoice(on, announce) {
   VOICE.on = on; $("voiceOut").checked = on;
   try { localStorage.setItem("cw-voice", on ? "1" : "0"); } catch (_) {}
   if (!on) stopSpeech();
-  if (announce) { bot(on ? "Voice responses on." : "Voice responses off."); if (on) speakNow("Voice responses on."); }
+  if (announce) { bot(on ? "Voice responses on." : "Voice responses off. I'm still listening: talk to me and read my replies here."); if (on) speakNow("Voice responses on."); }
 }
 function pickVoice() {
   if (!("speechSynthesis" in window)) return null;
@@ -1982,7 +2087,7 @@ function micUi(on) {
 }
 function listen(btnId) {
   ttsUnlock();
-  if (!VOICE.on) setVoice(true, false);           // you spoke to it, so it answers by voice (switch off any time)
+  if (!VOICE.on && !VOICE.muted) setVoice(true, false);           // you spoke to it, so it answers by voice (switch off any time)
   if (!SR) { toast("Voice input needs Chrome, Edge or Safari: type instead."); return; }
   if (CONV.on) convOff();                                          // one recognizer at a time
   if (MIC.on) { try { MIC.rec && MIC.rec.stop(); } catch (_) {} return; }
@@ -2106,7 +2211,7 @@ function convOn() {
   Object.assign(CONV, { on: true, empty: 0, blocked: false, busy: false });
   $("convBtn").classList.add("on"); $("convBtn").setAttribute("aria-pressed", "true");
   setChat(true); convWakeLock(true);
-  if (!VOICE.on) setVoice(true, false);           // a voice conversation answers by voice (switch off any time)
+  if (!VOICE.on && !VOICE.muted) setVoice(true, false);           // a voice conversation answers by voice (switch off any time)
   if (convMicOn() && navigator.mediaDevices) {     // ask for the mic now, inside the tap (iOS / Android need the gesture)
     navigator.mediaDevices.getUserMedia({ audio: true }).then((st) => st.getTracks().forEach((t) => t.stop())).catch((e) => {
       if (e && (e.name === "NotAllowedError" || e.name === "SecurityError")) {
@@ -2146,9 +2251,9 @@ $("voltEnd").onclick = () => { convOff(); try { localStorage.setItem("cw-chiku-a
 const CHIKU_INTRO = "Hi, I'm Chiku, your voice assistant in Chargewise. You can talk to me and tell me where you want to go, and I'll guide you. Just say “Hi Chiku” whenever you need me.";
 function chikuWait(intro) {
   if (!CONV.on) { Object.assign(CONV, { on: true, empty: 0, blocked: false, busy: false }); $("convBtn").classList.add("on"); convWakeLock(true); }
-  if (!VOICE.on) setVoice(true, false);
+  if (!VOICE.on && !VOICE.muted) setVoice(true, false);
   convSet("sleeping");
-  if (intro && !VOICE.introDone) { VOICE.introDone = true; bot(CHIKU_INTRO); VOICE.lastSaid = CHIKU_INTRO; speakNow(CHIKU_INTRO); }
+  if (intro && !VOICE.introDone) { VOICE.introDone = true; bot(CHIKU_INTRO); VOICE.lastSaid = CHIKU_INTRO; if (VOICE.on) speakNow(CHIKU_INTRO); else convSleep(true); }
   else convSleep(true);
 }
 async function chikuOnLoad() {
@@ -2176,7 +2281,14 @@ $("wGo").onclick = () => {
   if (S.mode !== "trip") { try { setMode("trip"); } catch (_) {} }
   if (CONV.on) convOff();
   convOn();
+  autoLocate();
 };
+// Like Google Maps: find where you are as soon as you start, so you only need to say where you're going.
+async function autoLocate() {
+  if (TRIP.origin || TRIP.active) return;
+  try { const pt = await gpsOnce(12000); if (!TRIP.origin && !TRIP.active) { setTripOrigin(pt, "My location"); map.setView(pt, 14); } }
+  catch (_) { /* no permission: the trip asks again, or the user taps the map */ }
+}
 // 3D tilt follows the pointer (or the phone's motion), gold particle field, live charging ring
 (() => {
   const sc = $("wScene"), w = $("welcome");
@@ -2375,7 +2487,7 @@ function startTour(kind) {
   TOUR.steps = kind === "tech" ? TOUR_TECH : kind === "all" ? TOUR_FEATURES.concat(TOUR_TECH) : TOUR_FEATURES;
   TOUR.on = true; CONV.tour = true; $("tour").hidden = false;
   $("tourTitle").textContent = kind === "tech" ? "How it's built" : "Guided tour";
-  if (!VOICE.on) setVoice(true, false);
+  if (!VOICE.on && !VOICE.muted) setVoice(true, false);
   tourShow(0);
 }
 function tourEnd(finished) {
@@ -2489,6 +2601,7 @@ function cancelEverything() {
 async function handleUtterance(text) {
   if (!CONV.capture && TOUR_RE.test(text)) { bubble("me", text); startTour(tourKind(text)); return; }
   bubble("me", text); showReply("me", text);
+  if (ADD_STOP_RE.test(text) && TRIP.plan) { addChargingStop(); return; }
   const context = { awaiting: CTX.awaiting || "", has_plan: !!TRIP.plan, trip_active: !!TRIP.active, mode: S.mode,
     destination: TRIP.plan ? TRIP.plan.destination.name : "" };
   let r;
