@@ -34,13 +34,14 @@ def test_groq_skips_a_retired_model(monkeypatch):
     seen = []
     def fake(url, body, headers, timeout=10):
         seen.append(body["model"])
-        if body["model"] == tts.GROQ_TTS[0][0]:
+        if body["model"] == "old":
             raise _http(404)
         return b"RIFF....WAVE", "audio/wav"
     monkeypatch.setattr(tts, "_post", fake)
+    monkeypatch.setattr(tts, "GROQ_TTS", (("old", "v"), ("new", "v")))
     r = client.post("/api/tts", json={"text": "Hi there"})
     assert r.status_code == 200 and r.headers["content-type"] == "audio/wav" and r.content.startswith(b"RIFF")
-    assert seen == [tts.GROQ_TTS[0][0], tts.GROQ_TTS[1][0]] and "404" in tts.last_error["groq"]
+    assert seen == ["old", "new"] and "404" in tts.last_error["old"]
 
 
 def test_gemini_pcm_becomes_wav(monkeypatch):
