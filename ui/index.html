@@ -6,6 +6,8 @@
 <title>Chargewise · EV trip assistant</title>
 <meta name="description" content="EV trip assistant: say where you are going, get charging stops along the route, live re-planning and spoken updates.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
 :root{
@@ -275,6 +277,49 @@ details.more>summary small{color:var(--muted);font-weight:400;margin-left:4px}
 details.about{border-top:0;margin-top:0;padding-top:6px}
 details.about section{margin:6px 0 10px}
 #tripReply{display:none!important}               /* the reply lives in the Chiku card now */
+/* ── Welcome screen: 3D floating EV chargers ── */
+.welcome{position:fixed;inset:0;z-index:2000;overflow:hidden;display:grid;place-items:center;color:#fff;
+  background:radial-gradient(120% 90% at 50% 0%,#3b1d6e 0%,#1b1440 45%,#0b1026 100%);transition:opacity .6s,transform .6s}
+.welcome.bye{opacity:0;transform:scale(1.06);pointer-events:none}
+.w-sky{position:absolute;inset:0;background:radial-gradient(40% 30% at 20% 20%,rgba(236,72,153,.35),transparent 70%),
+  radial-gradient(40% 30% at 85% 25%,rgba(52,211,153,.28),transparent 70%)}
+.w-stage{position:absolute;inset:0;perspective:900px;transform-style:preserve-3d}
+.w-floor{position:absolute;left:-50%;right:-50%;bottom:-30%;height:80%;transform:rotateX(72deg);transform-origin:50% 100%;
+  background-image:linear-gradient(rgba(167,139,250,.55) 2px,transparent 2px),linear-gradient(90deg,rgba(244,114,182,.45) 2px,transparent 2px);
+  background-size:80px 80px;animation:wRoad 2.5s linear infinite;mask-image:linear-gradient(to top,#000 30%,transparent 95%)}
+@keyframes wRoad{to{background-position:0 80px,0 0}}
+.w-ch{position:absolute;width:120px;transform-style:preserve-3d;filter:drop-shadow(0 18px 24px rgba(0,0,0,.45)) drop-shadow(0 0 18px rgba(52,211,153,.35));
+  animation:wFloat 6s ease-in-out infinite}
+.w-ch svg{width:100%;height:auto;display:block}
+.w-ch .led{animation:wLed 1.4s ease-in-out infinite}
+.c1{left:6%;top:18%;--r:-24deg;--z:-120px;width:110px}
+.c2{right:7%;top:14%;--r:26deg;--z:-60px;width:130px;animation-delay:-1.5s}
+.c3{left:16%;bottom:8%;--r:18deg;--z:80px;width:150px;animation-delay:-3s}
+.c4{right:15%;bottom:10%;--r:-20deg;--z:40px;width:140px;animation-delay:-2s}
+.c5{left:47%;top:6%;--r:8deg;--z:-260px;width:80px;opacity:.7;animation-delay:-4s}
+@keyframes wFloat{0%,100%{transform:translateZ(var(--z)) rotateY(var(--r)) translateY(0)}50%{transform:translateZ(var(--z)) rotateY(calc(var(--r) * -1)) translateY(-18px)}}
+@keyframes wLed{50%{fill:#e7c766}}
+.w-sparks i{position:absolute;bottom:-10px;width:6px;height:6px;border-radius:50%;background:#fbcfe8;box-shadow:0 0 12px #f472b6;animation:wSpark 7s linear infinite}
+.w-sparks i:nth-child(1){left:10%}.w-sparks i:nth-child(2){left:25%;animation-delay:-2s}.w-sparks i:nth-child(3){left:40%;animation-delay:-4s;background:#a7f3d0;box-shadow:0 0 12px #34d399}
+.w-sparks i:nth-child(4){left:55%;animation-delay:-1s}.w-sparks i:nth-child(5){left:70%;animation-delay:-5s;background:#ddd6fe;box-shadow:0 0 12px #a78bfa}
+.w-sparks i:nth-child(6){left:85%;animation-delay:-3s}.w-sparks i:nth-child(7){left:33%;animation-delay:-6s}.w-sparks i:nth-child(8){left:92%;animation-delay:-2.5s;background:#a7f3d0}
+@keyframes wSpark{from{transform:translateY(0);opacity:0}10%{opacity:1}to{transform:translateY(-105vh);opacity:0}}
+.w-card{position:relative;z-index:2;text-align:center;max-width:420px;margin:16px;padding:30px 26px 22px;border-radius:26px;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 20px 60px rgba(0,0,0,.45),0 0 40px rgba(236,72,153,.25)}
+.w-logo{width:64px;height:64px;margin:0 auto 10px;border-radius:20px;display:grid;place-items:center;font-size:32px;
+  background:linear-gradient(135deg,#34d399,#0ea5e9);box-shadow:0 0 30px rgba(52,211,153,.6)}
+.w-card h1{margin:0;font-size:34px;letter-spacing:-.5px}
+.w-card p{margin:10px 0 20px;font-size:15.5px;line-height:1.5;opacity:.92}
+.w-card p b{color:#f9a8d4}
+.w-go{font:inherit;font-size:17px;font-weight:700;color:#fff;border:0;border-radius:999px;padding:15px 30px;cursor:pointer;
+  background:linear-gradient(135deg,#f472b6,#a855f7);box-shadow:0 10px 30px rgba(236,72,153,.5);animation:wPulse 2.2s ease-in-out infinite;transition:transform .15s}
+.w-go:hover{transform:translateY(-2px) scale(1.03)} .w-go:active{transform:scale(.97)}
+.w-go span{display:inline-block;margin-left:6px;transition:transform .2s} .w-go:hover span{transform:translateX(4px)}
+@keyframes wPulse{50%{box-shadow:0 10px 40px rgba(236,72,153,.8),0 0 0 8px rgba(244,114,182,.15)}}
+.w-card small{display:block;margin-top:14px;opacity:.7;font-size:12px}
+@media (max-width:600px){.c1{left:-4%;width:80px}.c2{right:-4%;width:90px}.c3{left:2%;width:100px}.c4{right:2%;width:100px}.c5{display:none}.w-card h1{font-size:28px}}
+@media (prefers-reduced-motion:reduce){.welcome *{animation:none!important}}
 /* Chiku's look: soft pink → lavender, glowing animated border */
 .volt-hero{border:3px solid transparent;
   background:linear-gradient(135deg,#f472b6 0%,#e0458f 35%,#b03bc4 72%,#8b5cf6 100%) padding-box,
@@ -299,12 +344,69 @@ details.about section{margin:6px 0 10px}
 .conv-state[data-s=listening]{background:#ec4899;border-color:#ec4899}
 .conv-state[data-s=speaking]{background:#a855f7;border-color:#a855f7}
 @media (prefers-reduced-motion:reduce){.volt-orb *,.volt-hero,.volt-hero::after{animation:none!important}}
+
+/* ══ Classy theme: emerald + gold, Cormorant Garamond headings, Manrope text ══ */
+:root{--bg:#f6f3ea;--panel:#fffdf7;--ink:#10231b;--muted:#5f6b62;--line:#e6dfcc;
+  --accent:#0b6e4f;--accent-ink:#fffdf5;--accent-soft:#e4f1ea;--gold:#c9a227;--gold-2:#e7c766;--emerald-dk:#063f2e;
+  --shadow:0 1px 2px rgba(6,63,46,.05),0 10px 28px rgba(6,63,46,.08)}
+body{font-family:Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(180deg,#f1ede0 0%,#f8f6ef 45%)}
+header{background:linear-gradient(90deg,#052e22,#0a5a41 60%,#064e3b);border-bottom:1px solid #b8962a;color:#f8f1dc}
+.logo{font-family:"Cormorant Garamond",Georgia,serif;font-size:24px;font-weight:700;letter-spacing:.3px;color:#f3dc8c}
+header .tag{color:#cfe3d8} header .pill{color:#e9dfbf;border-color:rgba(231,199,102,.45)}
+header .btn{background:transparent;color:#f3dc8c;border-color:rgba(231,199,102,.6)}
+.card{background:var(--panel);border-color:var(--line)}
+.card h3,details.more>summary{font-family:"Cormorant Garamond",Georgia,serif;font-size:17px;letter-spacing:.2px;text-transform:none;color:var(--emerald-dk);font-weight:700}
+label{color:#56645b}
+.btn{border-color:var(--line);border-radius:12px}
+.btn.primary{background:linear-gradient(135deg,#0f7a57,#064e3b);border-color:#b8962a;color:#fffdf5;box-shadow:0 4px 14px rgba(6,63,46,.25),inset 0 1px 0 rgba(231,199,102,.35)}
+.btn.primary:hover{filter:brightness(1.06)}
+.seg{border-color:var(--line)} .seg button.on{background:linear-gradient(135deg,#0f7a57,#064e3b);color:#f3dc8c}
+.speeds button.on{border-color:var(--gold);color:#8a6d12;background:#fbf4dc}
+.modes button.on,.modes button[aria-selected=true]{background:#064e3b!important;color:#f3dc8c!important}
+.val{color:var(--emerald-dk)}
+input[type=range]{accent-color:#0b6e4f}
+.estimate{background:#fbf4dc;color:#8a6d12;border-color:#e7c766}
+.alert.ok{background:#e4f1ea;color:#0a4d37;border:1px solid #cfe5d8}
+.battery i{background:linear-gradient(90deg,#0b6e4f,#14a06f)}
+.chat-banner{border-color:var(--line)!important;background:var(--panel)!important}
+/* Chiku card: deep emerald with a shimmering gold border */
+.volt-hero{background:linear-gradient(140deg,#0f7a57 0%,#0a5a41 45%,#063f2e 100%) padding-box,
+    linear-gradient(120deg,#8a6d12,#e7c766,#fff2c2,#c9a227,#8a6d12) border-box;
+  background-size:100% 100%,300% 300%;box-shadow:0 12px 34px rgba(6,63,46,.35),0 0 22px rgba(201,162,39,.25)}
+.volt-hero::after{color:#f3dc8c}
+.volt-text b{font-family:"Cormorant Garamond",Georgia,serif;font-size:24px;color:#f8e6a8;text-shadow:none}
+.volt-text span{color:#e6f2eb}
+.orb-core{color:#0a5a41;background:#fffdf5;box-shadow:0 6px 20px rgba(0,0,0,.25),0 0 0 3px #d4af37}
+.volt-orb[data-s=listening] .orb-core{background:#c9a227;color:#fff}
+.volt-orb[data-s=speaking] .orb-core{background:#14a06f;color:#fff}
+.volt-orb[data-s=speaking] .ring{border-color:#f3dc8c}
+.volt-orb[data-s=thinking] .orb-core{background:conic-gradient(from 0deg,#c9a227,#fff2c2,#0f7a57,#c9a227)}
+.volt-orb[data-s=sleeping] .orb-core{color:#8a6d12;background:#f4ecd2}
+.ring{border-color:rgba(243,220,140,.85)}
+.volt-say{background:rgba(255,255,255,.1);border:1px solid rgba(231,199,102,.35);color:#f5f1e3;text-shadow:none}
+.volt-say.me{background:rgba(0,0,0,.18)}
+.volt-end{background:rgba(231,199,102,.2);color:#f3dc8c}
+.conv-btn.on{background:#c9a227}
+.conv-state[data-s=listening]{background:#c9a227;border-color:#c9a227}
+.conv-state[data-s=speaking]{background:#0b6e4f;border-color:#0b6e4f}
+/* Welcome screen in emerald + gold */
+.welcome{background:radial-gradient(120% 90% at 50% 0%,#0f5a42 0%,#073a2b 45%,#03170f 100%)}
+.w-sky{background:radial-gradient(40% 30% at 20% 20%,rgba(212,175,55,.22),transparent 70%),radial-gradient(40% 30% at 85% 25%,rgba(20,160,111,.25),transparent 70%)}
+.w-floor{background-image:linear-gradient(rgba(212,175,55,.5) 2px,transparent 2px),linear-gradient(90deg,rgba(212,175,55,.3) 2px,transparent 2px)}
+.w-ch{filter:drop-shadow(0 18px 24px rgba(0,0,0,.5)) drop-shadow(0 0 16px rgba(212,175,55,.35))}
+.w-sparks i,.w-sparks i:nth-child(3),.w-sparks i:nth-child(5),.w-sparks i:nth-child(8){background:#f3dc8c;box-shadow:0 0 12px #d4af37}
+.w-card{background:rgba(6,40,30,.45);border:1px solid rgba(231,199,102,.45);box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 40px rgba(212,175,55,.18)}
+.w-logo{background:linear-gradient(135deg,#0f7a57,#063f2e);border:1.5px solid #d4af37;box-shadow:0 0 30px rgba(212,175,55,.45)}
+.w-card h1{font-family:"Cormorant Garamond",Georgia,serif;font-size:46px;font-weight:700;color:#f3dc8c;letter-spacing:.5px}
+.w-card p b{color:#f3dc8c}
+.w-go{background:linear-gradient(135deg,#e7c766,#c9a227 50%,#a7841b);color:#062a1f;box-shadow:0 10px 30px rgba(201,162,39,.45)}
+@keyframes wPulse{50%{box-shadow:0 10px 40px rgba(201,162,39,.7),0 0 0 8px rgba(231,199,102,.15)}}
 </style>
 </head>
 <body>
 <header>
   <div class="logo">
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="#0d9f6e"/><path d="M13 5 7.5 13H12l-1 6 5.5-8H12l1-6Z" fill="#fff"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="#064e3b" stroke="#d4af37" stroke-width="1.2"/><path d="M13 5 7.5 13H12l-1 6 5.5-8H12l1-6Z" fill="#e7c766"/></svg>
     Chargewise
   </div>
   <span class="tag">EV trip assistant · say where you're going</span>
@@ -503,6 +605,25 @@ details.about section{margin:6px 0 10px}
     </div>
   </div>
 </main>
+<div class="welcome" id="welcome" role="dialog" aria-modal="true" aria-labelledby="wTitle">
+  <div class="w-sky"></div>
+  <div class="w-stage" id="wStage">
+    <div class="w-floor"></div>
+    <div class="w-ch c1"><svg viewBox="0 0 120 200" aria-hidden="true"><defs><linearGradient id="cgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#e9dfbf"/></linearGradient><linearGradient id="cgS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a06f"/><stop offset="1" stop-color="#c9a227"/></linearGradient></defs><rect x="20" y="10" width="62" height="170" rx="14" fill="url(#cgB)"/><rect x="30" y="26" width="42" height="34" rx="6" fill="#0f172a"/><rect x="34" y="30" width="34" height="26" rx="4" fill="url(#cgS)" class="scr"/><path d="M52 34l-8 12h7l-3 9 10-13h-7l3-8z" fill="#fff"/><rect x="38" y="72" width="26" height="6" rx="3" fill="#cbd5e1"/><circle cx="51" cy="98" r="9" fill="#0f172a"/><circle cx="51" cy="98" r="4" fill="#34d399" class="led"/><path d="M82 110c22 6 26 30 14 46s-10 30 0 36" stroke="#1e293b" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="88" y="182" width="16" height="12" rx="3" fill="#1e293b"/><rect x="14" y="180" width="74" height="12" rx="4" fill="#94a3b8"/></svg></div>
+    <div class="w-ch c2"><svg viewBox="0 0 120 200" aria-hidden="true"><defs><linearGradient id="cgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#e9dfbf"/></linearGradient><linearGradient id="cgS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a06f"/><stop offset="1" stop-color="#c9a227"/></linearGradient></defs><rect x="20" y="10" width="62" height="170" rx="14" fill="url(#cgB)"/><rect x="30" y="26" width="42" height="34" rx="6" fill="#0f172a"/><rect x="34" y="30" width="34" height="26" rx="4" fill="url(#cgS)" class="scr"/><path d="M52 34l-8 12h7l-3 9 10-13h-7l3-8z" fill="#fff"/><rect x="38" y="72" width="26" height="6" rx="3" fill="#cbd5e1"/><circle cx="51" cy="98" r="9" fill="#0f172a"/><circle cx="51" cy="98" r="4" fill="#34d399" class="led"/><path d="M82 110c22 6 26 30 14 46s-10 30 0 36" stroke="#1e293b" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="88" y="182" width="16" height="12" rx="3" fill="#1e293b"/><rect x="14" y="180" width="74" height="12" rx="4" fill="#94a3b8"/></svg></div>
+    <div class="w-ch c3"><svg viewBox="0 0 120 200" aria-hidden="true"><defs><linearGradient id="cgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#e9dfbf"/></linearGradient><linearGradient id="cgS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a06f"/><stop offset="1" stop-color="#c9a227"/></linearGradient></defs><rect x="20" y="10" width="62" height="170" rx="14" fill="url(#cgB)"/><rect x="30" y="26" width="42" height="34" rx="6" fill="#0f172a"/><rect x="34" y="30" width="34" height="26" rx="4" fill="url(#cgS)" class="scr"/><path d="M52 34l-8 12h7l-3 9 10-13h-7l3-8z" fill="#fff"/><rect x="38" y="72" width="26" height="6" rx="3" fill="#cbd5e1"/><circle cx="51" cy="98" r="9" fill="#0f172a"/><circle cx="51" cy="98" r="4" fill="#34d399" class="led"/><path d="M82 110c22 6 26 30 14 46s-10 30 0 36" stroke="#1e293b" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="88" y="182" width="16" height="12" rx="3" fill="#1e293b"/><rect x="14" y="180" width="74" height="12" rx="4" fill="#94a3b8"/></svg></div>
+    <div class="w-ch c4"><svg viewBox="0 0 120 200" aria-hidden="true"><defs><linearGradient id="cgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#e9dfbf"/></linearGradient><linearGradient id="cgS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a06f"/><stop offset="1" stop-color="#c9a227"/></linearGradient></defs><rect x="20" y="10" width="62" height="170" rx="14" fill="url(#cgB)"/><rect x="30" y="26" width="42" height="34" rx="6" fill="#0f172a"/><rect x="34" y="30" width="34" height="26" rx="4" fill="url(#cgS)" class="scr"/><path d="M52 34l-8 12h7l-3 9 10-13h-7l3-8z" fill="#fff"/><rect x="38" y="72" width="26" height="6" rx="3" fill="#cbd5e1"/><circle cx="51" cy="98" r="9" fill="#0f172a"/><circle cx="51" cy="98" r="4" fill="#34d399" class="led"/><path d="M82 110c22 6 26 30 14 46s-10 30 0 36" stroke="#1e293b" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="88" y="182" width="16" height="12" rx="3" fill="#1e293b"/><rect x="14" y="180" width="74" height="12" rx="4" fill="#94a3b8"/></svg></div>
+    <div class="w-ch c5"><svg viewBox="0 0 120 200" aria-hidden="true"><defs><linearGradient id="cgB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#e9dfbf"/></linearGradient><linearGradient id="cgS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a06f"/><stop offset="1" stop-color="#c9a227"/></linearGradient></defs><rect x="20" y="10" width="62" height="170" rx="14" fill="url(#cgB)"/><rect x="30" y="26" width="42" height="34" rx="6" fill="#0f172a"/><rect x="34" y="30" width="34" height="26" rx="4" fill="url(#cgS)" class="scr"/><path d="M52 34l-8 12h7l-3 9 10-13h-7l3-8z" fill="#fff"/><rect x="38" y="72" width="26" height="6" rx="3" fill="#cbd5e1"/><circle cx="51" cy="98" r="9" fill="#0f172a"/><circle cx="51" cy="98" r="4" fill="#34d399" class="led"/><path d="M82 110c22 6 26 30 14 46s-10 30 0 36" stroke="#1e293b" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="88" y="182" width="16" height="12" rx="3" fill="#1e293b"/><rect x="14" y="180" width="74" height="12" rx="4" fill="#94a3b8"/></svg></div>
+  </div>
+  <div class="w-sparks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="w-card">
+    <div class="w-logo">⚡</div>
+    <h1 id="wTitle">Chargewise</h1>
+    <p>Plan EV trips, find the right charger, and just talk to <b>Chiku</b>, your voice assistant.</p>
+    <button class="w-go" id="wGo">Let's get started <span>→</span></button>
+    <small>Chiku will introduce herself and listen. Allow the microphone when asked.</small>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 <div class="ob" id="ob" hidden role="dialog" aria-modal="true" aria-labelledby="obTitle">
   <div class="ob-card">
@@ -1851,7 +1972,7 @@ function convOn() {
     });
   }
   VOICE.introDone = true;
-  convReply("Hi, I'm Chiku, your voice assistant in Chargewise. Where would you like to go today, and how much battery do you have?");
+  convReply("Hi, I'm Chiku, your voice assistant in Chargewise. You can talk to me and tell me where you want to go, and I'll guide you. Where would you like to go today, and how much battery do you have?");
 }
 function convOff() {
   CONV.on = false; clearTimeout(CONV.timer); clearTimeout(CONV.safety); CONV.capture = null; CONV.curU = null;
@@ -1893,7 +2014,7 @@ async function chikuOnLoad() {
   if (!SR) return;
   try { if (navigator.permissions && (await navigator.permissions.query({ name: "microphone" })).state === "granted") chikuWait(false); } catch (_) {}
   const first = (e) => {
-    if (e.target.closest("#ob")) return;                                   // finish the welcome screen first
+    if (e.target.closest("#ob,#welcome")) return;                          // finish the welcome screens first
     document.removeEventListener("pointerdown", first, true);
     if (e.target.closest("#voltOrb,#voltEnd,#convBtn") || VOICE.introDone) return;   // the Chiku button greets by itself
     ttsUnlock(); chikuWait(true);
@@ -1901,6 +2022,21 @@ async function chikuOnLoad() {
   document.addEventListener("pointerdown", first, true);
 }
 setTimeout(chikuOnLoad, 1000);
+
+// ── Welcome screen: "Let's get started" opens Chiku, who introduces herself and starts listening ──
+$("wGo").onclick = () => {
+  ttsUnlock();                                       // this tap allows sound + mic for the whole visit
+  $("welcome").classList.add("bye"); setTimeout(() => { $("welcome").hidden = true; }, 650);
+  if (!$("ob").hidden) obStore("1"), ($("ob").hidden = true);   // Chiku can set the car etc. by voice
+  try { localStorage.setItem("cw-chiku-auto", "1"); } catch (_) {}
+  if (S.mode !== "trip") { try { setMode("trip"); } catch (_) {} }
+  if (CONV.on) convOff();
+  convOn();
+};
+$("welcome").addEventListener("pointermove", (e) => {
+  const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
+  $("wStage").style.transform = `rotateY(${x * 10}deg) rotateX(${-y * 6}deg)`;
+});
 $("convState").onclick = () => { if (CONV.state === "speaking") convInterrupt(); else if (CONV.state === "sleeping") convWake(""); };
 $("convMic").onchange = () => {
   if (!CONV.on) return;
@@ -2300,7 +2436,7 @@ async function loadRoute() {
     setApi(true);
     resetRide();
     requestAnimationFrame(frame);
-    if (!obStore()) obOpen();
+    // first visit: the welcome screen + Chiku replace the setup dialog (still under ⚙ Setup)
   } catch (err) {
     setApi(false, err.message);
     $("alert").className = "alert stranded";
