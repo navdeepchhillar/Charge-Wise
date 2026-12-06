@@ -25,7 +25,7 @@ test("plain 'stop' stays a ride command during a conversation", () => {
 });
 
 test("wake word and mishearings", () => {
-  for (const t of ["hey chiku", "Hello Chiku", "hi cheeku", "hey chikoo", "high chiku", "hi chee koo", "okay chiku", "a chiku", "Chiku"]) assert.equal(VOLT.wakeRest(t), "", t);
+  for (const t of ["hey chiku", "Hello Chiku", "hi cheeku", "hey chikoo", "high chiku", "hi chee koo", "hichiku", "hi cuckoo", "hike you", "hi kiku", "okay chiku", "a chiku", "Chiku"]) assert.equal(VOLT.wakeRest(t), "", t);
   assert.equal(VOLT.wakeRest("hey chiku what's my battery"), "what s my battery");
   for (const t of ["hello", "set charge to 80", "chicken biryani", "hey there", "charge wise"]) assert.equal(VOLT.wakeRest(t), null, t);
 });
@@ -57,4 +57,9 @@ test("noise filter", () => {
   assert.equal(VOLT.ignoreReason({ text: "no", confidence: 0.9 }), "");             // yes/no answers are kept
   assert.equal(VOLT.ignoreReason({ text: "umm hmm", confidence: 0.9 }), "filler");
   assert.equal(VOLT.ignoreReason({ text: "take me home", confidence: 0.9, botSpeaking: true }), "bot-speaking");
+});
+
+test("the page's script has no syntax errors", () => {
+  const js = html.split("<script>\n")[1].split("</script>")[0];
+  assert.doesNotThrow(() => new Function(js));
 });
