@@ -134,3 +134,12 @@ def test_chat_prompt_carries_state_and_forbids_inventing(monkeypatch):
     monkeypatch.setattr(llm, "_reply_text", lambda prompt: seen.setdefault("p", prompt) and "Fine.")
     client.post("/api/chat", json={"text": "next stop?", "applied": "", "state": {"next_stop": {"name": "Tata Power X"}}})
     assert "Tata Power X" in seen["p"] and "Never invent" in seen["p"]
+
+
+def test_groq_model_skips_retired_models(monkeypatch):
+    from chargewise import llm, net
+    monkeypatch.setenv("GROQ_API_KEY", "x"); monkeypatch.delenv("GROQ_MODEL", raising=False)
+    llm._groq_pick.clear()
+    monkeypatch.setattr(net, "get_json", lambda *a, **k: net.Result({"data": [{"id": "whisper-large-v3"}, {"id": "openai/gpt-oss-20b"}]}))
+    assert llm.groq_model() == "openai/gpt-oss-20b"
+    llm._groq_pick.clear()
