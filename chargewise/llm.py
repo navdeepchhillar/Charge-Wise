@@ -58,58 +58,89 @@ def enabled() -> Optional[str]:
 
 
 GROQ = "https://api.groq.com/openai/v1"
-GROQ_PREFERRED = ("llama-3.3-70b-versatile", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant")
-_groq_pick: Dict[str, str] = {}
+GROQ_PREFERRED = ("llama-3.3-70b-versatile", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.1-8b-instant",
+                  "meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3-32b")
+_bad_models: set = set()      # retired (404) or blocked in the Groq project (403): skipped until the next cold start
 
 
-def groq_model() -> str:
-    """GROQ_MODEL if set; else the first preferred model Groq still serves (Groq retires models over time)."""
+def _groq_models() -> list:
+    """GROQ_MODEL if set; else the preferred models Groq lists for this key, minus ones that already failed."""
     if os.environ.get("GROQ_MODEL"):
-        return os.environ["GROQ_MODEL"]
-    if "m" not in _groq_pick:
-        pick = GROQ_PREFERRED[0]
-        try:
-            r = net.get_json(f"{GROQ}/models", ttl=6 * 3600, timeout=5, retries=0,
-                             headers={"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"})
-            ids = [m.get("id", "") for m in r.data.get("data", []) if m.get("active", True)]
-            chat = [i for i in ids if not re.search(r"whisper|guard|tts|playai|orpheus|prompt|compound", i)]
-            pick = next((m for m in GROQ_PREFERRED if m in ids), chat[0] if chat else pick)
-        except (net.UpstreamError, KeyError, TypeError, AttributeError):
-            return pick                                   # not cached: try the list again next time
-        _groq_pick["m"] = pick
-    return _groq_pick["m"]
+        return [os.environ["GROQ_MODEL"]]
+    ids: list = []
+    try:
+        r = net.get_json(f"{GROQ}/models", ttl=6 * 3600, timeout=5, retries=0,
+                         headers={"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"})
+        ids = [m.get("id", "") for m in r.data.get("data", []) if m.get("active", True)]
+    except (net.UpstreamError, KeyError, TypeError, AttributeError):
+        pass
+    chat = [i for i in ids if not re.search(r"whisper|guard|tts|playai|orpheus|prompt|compound|safeguard", i)]
+    cands = [m for m in GROQ_PREFERRED if not ids or m in ids] + [m for m in chat if m not in GROQ_PREFERRED]
+    return [m for m in cands if m not in _bad_models][:5]
 
 
 def _reasoning_low(body: Dict) -> None:
-    """gpt-oss models think before answering: keep it short and leave room for the answer itself."""
-    if "gpt-oss" in body["model"]:
-        body["reasoning_effort"] = "low"
+    """gpt-oss / qwen3 models think before answering: keep it short and leave room for the answer itself."""
+    if re.search(r"gpt-oss|qwen3", body["model"]):
+        body["reasoning_effort"] = "low" if "gpt-oss" in body["model"] else "none"
         body["max_tokens"] = max(body["max_tokens"], 800)
 
 
-def _chat(base: str, key: str, model: str, prompt: str) -> str:
-    body = {"model": model, "temperature": 0, "max_tokens": 300,
-            "response_format": {"type": "json_object"}, "messages": [{"role": "user", "content": prompt}]}
+def _openai(base: str, key: str, model: str, prompt: str, json_mode: bool, temperature: float, max_tokens: int) -> str:
+    body = {"model": model, "temperature": temperature, "max_tokens": max_tokens,
+            "messages": [{"role": "user", "content": prompt}]}
+    if json_mode:
+        body["response_format"] = {"type": "json_object"}
     _reasoning_low(body)
-    r = net.get_json(f"{base.rstrip('/')}/chat/completions", body=json.dumps(body).encode(), ttl=3600, timeout=6,
-                     retries=1, headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
-    return r.data["choices"][0]["message"]["content"]
+    r = net.get_json(f"{base.rstrip('/')}/chat/completions", body=json.dumps(body).encode(), ttl=0 if not json_mode else 3600,
+                     timeout=6, retries=0, headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+    out = r.data["choices"][0]["message"]["content"]
+    if not out:
+        raise ValueError("empty reply")
+    return out
+
+
+def _gemini(prompt: str, json_mode: bool, temperature: float, max_tokens: int) -> str:
+    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+    cfg: Dict = {"temperature": temperature, "maxOutputTokens": max(max_tokens, 600),
+                 "thinkingConfig": {"thinkingBudget": 0}}
+    if json_mode:
+        cfg["responseMimeType"] = "application/json"
+    body = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": cfg}
+    r = net.get_json(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                     body=json.dumps(body).encode(), ttl=0 if not json_mode else 3600, timeout=6, retries=0,
+                     headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+    return r.data["candidates"][0]["content"]["parts"][0]["text"]
+
+
+def _complete(prompt: str, json_mode: bool, temperature: float, max_tokens: int) -> str:
+    """Groq (each usable model in turn) → Gemini → any OpenAI-compatible API. Raises UpstreamError if all fail."""
+    if os.environ.get("GROQ_API_KEY"):
+        for m in _groq_models():
+            try:
+                return _openai(GROQ, os.environ["GROQ_API_KEY"], m, prompt, json_mode, temperature, max_tokens)
+            except net.UpstreamError as e:
+                if re.match(r"HTTP (400|403|404)", e.reason or "") and "model" in (e.reason or "").lower():
+                    _bad_models.add(m)                       # this model only: try the next one
+                    net._record("api.groq.com", True)        # don't let one bad model open the breaker for all
+                    continue
+                break                                        # key / rate limit / timeout: go to the next provider
+            except (KeyError, IndexError, TypeError, ValueError):
+                break
+    if os.environ.get("GEMINI_API_KEY"):
+        try:
+            return _gemini(prompt, json_mode, temperature, max_tokens)
+        except (net.UpstreamError, KeyError, IndexError, TypeError, ValueError):
+            pass
+    if os.environ.get("LLM_BASE_URL") and os.environ.get("LLM_API_KEY"):
+        return _openai(os.environ["LLM_BASE_URL"], os.environ["LLM_API_KEY"], os.environ.get("LLM_MODEL", "gpt-4o-mini"),
+                       prompt, json_mode, temperature, max_tokens)
+    raise net.UpstreamError("llm", "every configured AI provider failed")
 
 
 def _ask(text: str, context: Optional[Dict] = None) -> str:
     prompt = PROMPT % (", ".join(sorted(INTENTS)), ", ".join(data.VEHICLES), json.dumps(context or {}), json.dumps(text))
-    kind = enabled()
-    if kind == "groq":
-        return _chat(GROQ, os.environ["GROQ_API_KEY"], groq_model(), prompt)
-    if kind == "gemini":
-        model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
-        body = {"contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
-        r = net.get_json(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                         body=json.dumps(body).encode(), ttl=3600, timeout=8, retries=1,
-                         headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
-        return r.data["candidates"][0]["content"]["parts"][0]["text"]
-    return _chat(os.environ["LLM_BASE_URL"], os.environ["LLM_API_KEY"], os.environ.get("LLM_MODEL", "gpt-4o-mini"), prompt)
+    return _complete(prompt, True, 0, 300)
 
 
 def _num(v, lo: float, hi: float) -> Optional[float]:
@@ -176,25 +207,8 @@ Driver said: %s"""
 
 
 def _reply_text(prompt: str) -> str:
-    """One plain-text completion: 6 s timeout, no retry (a 429 or timeout falls back to the rule reply)."""
-    kind = enabled()
-    if kind == "gemini":
-        model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
-        body = {"contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {"temperature": 0.3, "maxOutputTokens": 120}}
-        r = net.get_json(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                         body=json.dumps(body).encode(), ttl=0, timeout=6, retries=0,
-                         headers={"Content-Type": "application/json", "x-goog-api-key": os.environ["GEMINI_API_KEY"]})
-        return r.data["candidates"][0]["content"]["parts"][0]["text"]
-    if kind == "groq":
-        base, key, model = GROQ, os.environ["GROQ_API_KEY"], groq_model()
-    else:
-        base, key, model = os.environ["LLM_BASE_URL"], os.environ["LLM_API_KEY"], os.environ.get("LLM_MODEL", "gpt-4o-mini")
-    body = {"model": model, "temperature": 0.3, "max_tokens": 120, "messages": [{"role": "user", "content": prompt}]}
-    _reasoning_low(body)
-    r = net.get_json(f"{base.rstrip('/')}/chat/completions", body=json.dumps(body).encode(), ttl=0, timeout=6,
-                     retries=0, headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
-    return r.data["choices"][0]["message"]["content"]
+    """One plain-text completion: 6 s per provider; a 429 or timeout moves on, then falls back to the rule reply."""
+    return _complete(prompt, False, 0.3, 120)
 
 
 def two_sentences(text: str) -> str:
