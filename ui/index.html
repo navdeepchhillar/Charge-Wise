@@ -1449,7 +1449,17 @@ function whAt(v, kmh, ac) {
 }
 const nowParts = () => { const n = new Date(); return { hour: n.getHours(), minute: n.getMinutes(), day: (n.getDay() + 6) % 7 }; };
 function setTripSoc(v) { TRIP.soc = Math.max(0, Math.min(100, v)); $("tripSoc").value = Math.round(TRIP.soc); $("tripSocVal").textContent = Math.round(TRIP.soc) + "%"; tripDash(); }
-$("tripSoc").addEventListener("input", () => { setTripSoc(+$("tripSoc").value); if (TRIP.plan) planTripSoon(); });
+$("tripSoc").addEventListener("input", () => {
+  setTripSoc(+$("tripSoc").value); TRIP.socKnown = true;
+  if (TRIP.pendingPlan) { clearTimeout(TRIP.planTimer); TRIP.planTimer = setTimeout(resumePendingPlan, 1200); }   // let the slider settle
+  else if (TRIP.plan) planTripSoon();
+});
+// Battery comes first: no trip is planned until the driver has told us the battery level (once per visit).
+function resumePendingPlan() {
+  const o = TRIP.pendingPlan; if (!o) return;
+  TRIP.pendingPlan = null; if (CTX.awaiting === "battery") CTX.awaiting = null;
+  planTrip(o);
+}
 $("acOn").onchange = () => { if (TRIP.plan) planTripSoon(); };
 $("hwy").onchange = () => { if (TRIP.plan) planTripSoon(); };
 function planTripSoon() { clearTimeout(TRIP.planTimer); TRIP.planTimer = setTimeout(() => planTrip({ reason: "settings changed" }), 500); }
@@ -1537,6 +1547,14 @@ async function planTrip(opts = {}) {
   const destTxt = $("tripTo").value.trim();
   if (!replan && !TRIP.dest && !destTxt) { CTX.awaiting = "destination"; say("Where would you like to go?"); $("tripTo").focus(); return; }
   if (TRIP.inflight && !opts.force) return;
+  if (!replan && !TRIP.socKnown) {
+    TRIP.pendingPlan = { ...opts };
+    CTX.awaiting = "battery";
+    $("alert").className = "alert plan"; $("alert").textContent = "🔋 What's your battery right now? Say a number (like “45 percent”) or move the Battery slider.";
+    say(`Before I plan the route${destTxt ? " to " + destTxt : ""}, what's your battery right now? Just say a number, like 45 percent.`, { force: true });
+    try { $("tripSoc").focus(); } catch (_) {}
+    return;
+  }
   const origin = await resolveOrigin(replan);
   if (!origin) return;
   TRIP.inflight = true;
@@ -2654,7 +2672,8 @@ async function handleUtterance(text) {
   if (sl.battery_pct != null) {
     setTripSoc(sl.battery_pct); LIVE.soc = sl.battery_pct; $("liveSoc").value = sl.battery_pct; $("liveSocVal").textContent = sl.battery_pct + "%";
     $("soc").value = Math.max(5, sl.battery_pct); $("socVal").textContent = $("soc").value + "%";
-    TRIP.lowWarned = false; done.push(`battery set to ${sl.battery_pct} percent${answeredBattery ? ", thanks" : ""}`);
+    TRIP.lowWarned = false; TRIP.socKnown = true; done.push(`battery set to ${sl.battery_pct} percent${answeredBattery ? ", thanks" : ""}`);
+    if (TRIP.pendingPlan && !I0.has("plan_trip")) { say(`Got it, ${sl.battery_pct} percent. Planning your route now.`); resumePendingPlan(); return; }
   }
   if (sl.reserve_pct != null) { $("reserve").value = Math.max(5, Math.min(30, sl.reserve_pct)); $("reserveVal").textContent = $("reserve").value + "%"; $("reserveMark").style.left = $("reserve").value + "%"; done.push(`reserve ${$("reserve").value} percent`); }
   if (sl.target_pct != null) { $("target").value = Math.max(50, Math.min(100, Math.round(sl.target_pct / 5) * 5)); $("targetVal").textContent = $("target").value + "%"; done.push(`charge up to ${$("target").value} percent`); }
