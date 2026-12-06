@@ -1570,7 +1570,7 @@ $("voiceOut").onchange = () => setVoice($("voiceOut").checked, true);
 function setVoice(on, announce) {
   VOICE.on = on; $("voiceOut").checked = on;
   try { localStorage.setItem("cw-voice", on ? "1" : "0"); } catch (_) {}
-  if (!on && "speechSynthesis" in window) speechSynthesis.cancel();
+  if (!on) stopSpeech();
   if (announce) { bot(on ? "Voice responses on." : "Voice responses off."); if (on) speakNow("Voice responses on."); }
 }
 function pickVoice() {
@@ -1582,30 +1582,67 @@ if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => (VOICE.
 // Phones: speaking right after cancel() or right after the mic closes is often silently dropped (Android Chrome)
 // or played through the quiet call earpiece (iPhone), so wait a moment for the audio to switch back to the speaker.
 const TTS_PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+// Volt's voice: natural audio from the server (/api/tts, free Groq / Gemini voices) played in an <audio> element,
+// which phones play reliably through the loudspeaker. If the server has no voice, the browser's own voice is used.
+const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+function stopSpeech() {
+  VOICE.gen = (VOICE.gen || 0) + 1;
+  if (VOICE.audio) { try { VOICE.audio.pause(); } catch (_) {} }
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  const c = VOICE.cur; VOICE.cur = null;
+  if (c && c.onend) c.onend();
+}
+async function serverAudio(text) {
+  const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 9000);
+  try {
+    const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }), signal: ctrl.signal });
+    if (!r.ok) throw new Error("tts " + r.status);
+    return URL.createObjectURL(await r.blob());
+  } finally { clearTimeout(t); }
+}
 function speakNow(text) {
-  if (!("speechSynthesis" in window)) { ttsProblem("This browser can't speak. Replies are shown as text."); return; }
-  const busy = speechSynthesis.speaking || speechSynthesis.pending;
+  VOICE.cur = null; stopSpeech();                  // the new reply replaces the old one (no "ended" for the old one)
+  const gen = VOICE.gen, u = { text, onend: null, onerror: null };   // a speech handle, like SpeechSynthesisUtterance
+  VOICE.cur = u;
+  if (CONV.on) convSpeaking(u, text);              // conversation mode: pause the recognizer while Volt talks
+  const done = () => { if (VOICE.cur === u) VOICE.cur = null; if (u.onend) u.onend(); };
+  const browser = () => { if (gen === VOICE.gen) browserSpeak(text, done, gen); };
+  if ((VOICE.serverOff || 0) > Date.now()) { browser(); return; }
+  serverAudio(text).then((url) => {
+    if (gen !== VOICE.gen) { URL.revokeObjectURL(url); return; }
+    const a = VOICE.audio || (VOICE.audio = new Audio());
+    a.onended = () => { URL.revokeObjectURL(url); if (gen === VOICE.gen) done(); };
+    a.onerror = () => browser();
+    a.src = url;
+    a.play().then(() => { VOICE.worked = true; }).catch(() => browser());
+  }).catch(() => { VOICE.serverOff = Date.now() + 60000; browser(); });
+}
+// the browser's built-in voice (backup)
+function browserSpeak(text, done, gen) {
+  if (!("speechSynthesis" in window)) { ttsProblem("This browser can't speak. Replies are shown as text."); done(); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   VOICE.voice = VOICE.voice || pickVoice();
-  if (VOICE.voice) { u.voice = VOICE.voice; u.lang = VOICE.voice.lang; } else u.lang = "en-US";   // a language the phone surely has
+  if (VOICE.voice) { u.voice = VOICE.voice; u.lang = VOICE.voice.lang; } else u.lang = "en-US";
   u.rate = 1.0; u.volume = 1;
   let started = false;
-  u.addEventListener("start", () => { started = true; VOICE.worked = true; });
-  if (CONV.on) convSpeaking(u, text);              // conversation mode: pause the recognizer while Volt talks
+  u.onstart = () => { started = true; VOICE.worked = true; };
+  u.onend = u.onerror = () => { if (gen === VOICE.gen) done(); };
   const go = () => {
+    if (gen !== VOICE.gen) return;
     speechSynthesis.resume(); speechSynthesis.speak(u);
-    // Chrome stops long speech after ~15 s unless nudged; and tell the user once if nothing plays at all
     const keep = setInterval(() => { if (!speechSynthesis.speaking) clearInterval(keep); else if (!TTS_PHONE) { speechSynthesis.pause(); speechSynthesis.resume(); } }, 10000);
-    setTimeout(() => { if (!started && !VOICE.worked && !speechSynthesis.speaking) ttsProblem(TTS_PHONE && /iPhone|iPad/i.test(navigator.userAgent)
+    setTimeout(() => { if (!started && !VOICE.worked && !speechSynthesis.speaking) ttsProblem(/iPhone|iPad/i.test(navigator.userAgent)
       ? "I can't play my voice. Turn off Silent mode (the switch on the side of the iPhone) and turn the volume up."
       : "I can't play my voice. Turn the media volume up, and check Settings → Text-to-speech output on your phone."); }, 4000);
   };
-  if (TTS_PHONE) setTimeout(go, 350); else if (busy) setTimeout(go, 60); else go();
+  if (TTS_PHONE) setTimeout(go, 350); else go();
 }
 function ttsProblem(msg) { if (VOICE.warned) return; VOICE.warned = true; bot(msg); toast(msg); }
 // iPhone / Safari only speak after speech was started inside a tap: call this from every voice button tap
 function ttsUnlock() {
+  if (!VOICE.audio) { VOICE.audio = new Audio(); VOICE.audio.setAttribute("playsinline", ""); }
+  if (!VOICE.audioUnlocked) { VOICE.audioUnlocked = true; VOICE.audio.src = SILENT_WAV; VOICE.audio.play().catch(() => {}); }
   if (!("speechSynthesis" in window) || VOICE.unlocked) return;
   VOICE.unlocked = true;
   const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u);
@@ -1659,7 +1696,7 @@ function listen(btnId) {
   if (!SR) { toast("Voice input needs Chrome, Edge or Safari: type instead."); return; }
   if (CONV.on) convOff();                                          // one recognizer at a time
   if (MIC.on) { try { MIC.rec && MIC.rec.stop(); } catch (_) {} return; }
-  if ("speechSynthesis" in window) speechSynthesis.cancel();      // don't listen to ourselves
+  stopSpeech();      // don't listen to ourselves
   const rec = new SR(); MIC.rec = rec; MIC.btn = btnId;
   rec.lang = "en-IN"; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 3;
   let heard = false;
@@ -1788,7 +1825,7 @@ function convOn() {
 function convOff() {
   CONV.on = false; clearTimeout(CONV.timer); clearTimeout(CONV.safety); CONV.capture = null; CONV.curU = null;
   convStopRec(); convStopBarge(); CONV.speaking = false;
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  stopSpeech();
   convWakeLock(false); convSet("idle");
   $("convBtn").classList.remove("on"); $("convBtn").setAttribute("aria-pressed", "false");
 }
@@ -1818,7 +1855,7 @@ $("convMic").onchange = () => {
 function convReply(text) {
   if (!CONV.on) return;
   bot(text); VOICE.lastSaid = text;
-  if (VOICE.on && "speechSynthesis" in window) speakNow(text); else convListen();
+  if (VOICE.on) speakNow(text); else convListen();
 }
 // called by speakNow() for every utterance while the mode is on (replies, re-route alerts, stop updates)
 function convSpeaking(u, text) {
@@ -1826,7 +1863,7 @@ function convSpeaking(u, text) {
   if (CONV.state !== "speaking") CONV.resume = CONV.state === "sleeping" ? "sleeping" : "listening";
   CONV.curU = u; CONV.speaking = true; convSet("speaking");
   u.onend = u.onerror = () => convSpoke(u);
-  clearTimeout(CONV.safety); CONV.safety = setTimeout(() => convSpoke(u), 4000 + text.length * 90);  // onend can go missing
+  clearTimeout(CONV.safety); CONV.safety = setTimeout(() => convSpoke(u), 12000 + text.length * 90);  // onend can go missing
   convStartBarge();
 }
 function convSpoke(u) {
@@ -1837,7 +1874,7 @@ function convSpoke(u) {
 }
 function convInterrupt() {
   if (!CONV.speaking) return;
-  const u = CONV.curU; speechSynthesis.cancel(); convSpoke(u);
+  const u = CONV.curU; stopSpeech(); convSpoke(u);
 }
 
 function convListen() {
@@ -1859,8 +1896,8 @@ function convSleep(quiet) {
   if (convMicOn()) convStartRec();
 }
 function convStop() {
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
-  CONV.curU = null; CONV.speaking = false; clearTimeout(CONV.safety); convStopBarge();
+  CONV.curU = null; stopSpeech();
+  CONV.speaking = false; clearTimeout(CONV.safety); convStopBarge();
   bot("OK, paused. Say “Hey Volt” when you need me.");
   convSleep(true);
 }
