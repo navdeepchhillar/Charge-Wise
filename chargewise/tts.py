@@ -19,7 +19,7 @@ import urllib.request
 import wave
 from typing import Dict, List, Optional, Tuple
 
-GROQ_TTS = (("canopylabs/orpheus-v1-english", "troy"), ("playai-tts", "Fritz-PlayAI"))
+GROQ_TTS = (("canopylabs/orpheus-v1-english", "troy"),)
 GEMINI_TTS = ("gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts", "gemini-2.5-pro-preview-tts")
 _bad: set = set()                       # models that answered 400/403/404: skipped until a cold start
 last_error: Dict[str, str] = {}         # shown in /api/health (no keys, only the provider's message)
@@ -75,9 +75,9 @@ def _groq(text: str) -> Optional[bytes]:
                              {"Authorization": f"Bearer {key}"})
             if audio[:4] == b"RIFF":
                 return audio
-            last_error["groq"] = f"{model}: not WAV audio"
+            last_error[model] = "not WAV audio"
         except Exception as e:  # noqa: BLE001
-            last_error["groq"] = f"{model}: {_why(e)}"
+            last_error[model] = _why(e)
             if _model_error(e):
                 _bad.add(model); continue
             return None                                   # timeout / rate limit: try Gemini
@@ -96,12 +96,12 @@ def _gemini(text: str) -> Optional[bytes]:
                            {"contents": [{"parts": [{"text": "Say in a friendly, clear voice: " + text}]}],
                             "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
                                 "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": os.environ.get("GEMINI_TTS_VOICE", "Kore")}}}}},
-                           {"x-goog-api-key": key}, timeout=12)
+                           {"x-goog-api-key": key}, timeout=20)
             part = json.loads(raw)["candidates"][0]["content"]["parts"][0]["inlineData"]
             m = re.search(r"rate=(\d+)", part.get("mimeType", ""))
             return _wav(base64.b64decode(part["data"]), int(m.group(1)) if m else 24000)
         except Exception as e:  # noqa: BLE001
-            last_error["gemini"] = f"{model}: {_why(e)}"
+            last_error[model] = _why(e)
             if _model_error(e):
                 _bad.add(model); continue
             return None
