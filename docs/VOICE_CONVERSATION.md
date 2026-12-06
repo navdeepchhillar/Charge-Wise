@@ -39,6 +39,9 @@ Listen (Web Speech API, continuous, auto-restarted)
 ## Honest limits
 - The Web Speech API gives **no real noise control**. Traffic noise is reduced only by the filters above and by the
   browser's echo cancellation / noise suppression on the barge-in mic.
+- Starting a conversation turns voice replies on, and asks for the microphone inside the tap (phones need that).
+- Phones listen one phrase at a time and restart automatically (continuous mode is unreliable there).
+- On Android the mic-level barge-in is off (an open mic stream makes the phone play Volt's voice very quietly): tap the badge to interrupt.
 - Barge-in is best effort: the mic level detector opens only while Volt speaks, so it never fights the recognizer.
 - Voice recognition in Chrome uses Google's servers: it needs the internet. Errors are spoken in plain words.
 - The screen is kept on with the Wake Lock API while the mode is on (where the browser supports it).

@@ -1658,6 +1658,11 @@ const VOLT = (() => {
 
 const CONV_LABEL = { idle: "Conversation off", listening: "● Listening", thinking: "… Thinking", speaking: "🔊 Speaking · tap to interrupt",
   sleeping: "💤 Sleeping · say “Hey Volt”" };
+// phones: one phrase per recognition session (continuous mode repeats or never finalises results on Android / iOS)
+const CONV_PHONE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+// Android routes audio to "call mode" while a mic stream is open, which makes Volt's voice very quiet: there,
+// interrupt by tapping the badge (or speak after Volt finishes) instead of the mic-level detector.
+const CONV_LEVEL_BARGE = !/Android/i.test(navigator.userAgent);
 const convMicOn = () => !!SR && $("convMic").checked && !CONV.blocked;
 function convSet(st) {
   CONV.state = st;
@@ -1679,6 +1684,15 @@ function convOn() {
   Object.assign(CONV, { on: true, empty: 0, blocked: false, busy: false });
   $("convBtn").classList.add("on"); $("convBtn").setAttribute("aria-pressed", "true");
   setChat(true); convWakeLock(true);
+  if (!VOICE.on) setVoice(true, false);           // a voice conversation answers by voice (switch off any time)
+  if (convMicOn() && navigator.mediaDevices) {     // ask for the mic now, inside the tap (iOS / Android need the gesture)
+    navigator.mediaDevices.getUserMedia({ audio: true }).then((st) => st.getTracks().forEach((t) => t.stop())).catch((e) => {
+      if (e && (e.name === "NotAllowedError" || e.name === "SecurityError")) {
+        CONV.blocked = true; convSet(CONV.state);
+        bot("The microphone is blocked. Allow it in the browser's site settings, or type to me instead.");
+      }
+    });
+  }
   convReply("Hi, I'm Volt. Tell me where you're going and how much battery you have. Say stop Volt to pause me.");
 }
 function convOff() {
@@ -1755,7 +1769,7 @@ function convWake(rest) {
 function convStartRec() {
   if (!SR || CONV.rec) return;
   const rec = new SR(); CONV.rec = rec;
-  rec.lang = "en-IN"; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+  rec.lang = "en-IN"; rec.continuous = !CONV_PHONE; rec.interimResults = true; rec.maxAlternatives = 1;
   rec.onresult = (e) => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i], alt = r[0];
@@ -1784,6 +1798,9 @@ function convStartRec() {
 function convStopRec() { const r = CONV.rec; CONV.rec = null; if (r) { try { r.abort(); } catch (_) {} } }
 
 function convHeard(text, confidence) {
+  const key = VOLT.norm(text);
+  if (key && key === CONV.lastHeard && Date.now() - CONV.lastHeardAt < 2500) return;
+  CONV.lastHeard = key; CONV.lastHeardAt = Date.now();
   if (VOLT.ignoreReason({ text, confidence, botSpeaking: CONV.speaking })) return;
   const d = VOLT.decide(text, CONV.state);
   if (d.action === "stop") convStop();
@@ -1840,7 +1857,7 @@ async function convTurn(text) {
 // best-effort barge-in: while Volt speaks, a loud voice for ~300 ms cancels the speech (echo cancellation on).
 // The mic stream is opened only while speaking, so it never fights the speech recognizer for the microphone.
 async function convStartBarge() {
-  if (!convMicOn() || !navigator.mediaDevices || CONV.barge) return;
+  if (!CONV_LEVEL_BARGE || !convMicOn() || !navigator.mediaDevices || CONV.barge) return;
   const b = CONV.barge = { loud: 0, base: 0, n: 0 };
   try {
     b.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
