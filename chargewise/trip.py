@@ -319,11 +319,14 @@ def plan(req: TripRequest) -> Dict:
             break
         far = max(r["along_km"] for r in pool)
         span = max(1.0, far - cur_km)
-        def merit(r: Dict) -> float:
-            return r["score"] + 25 * (r["along_km"] - cur_km) / span
+        optional = leg == 0 and cur_soc - need >= threshold + 1      # asked for, not needed
+        def merit(r: Dict) -> float:     # far enough along, good, and close to the road (a long detour costs)
+            return r["score"] + 25 * (r["along_km"] - cur_km) / span - 2.5 * (r.get("detour_km") or 0)
         late = [r for r in pool if r["along_km"] >= cur_km + 0.45 * span] or pool
         best = max(late, key=merit)
-        if leg == 0 and req.sticky_next_id:
+        if optional:                     # a top-up you asked for: the best charger with the smallest detour
+            best = max(pool, key=lambda r: r["score"] - 4 * (r.get("detour_km") or 0))
+        if leg == 0 and req.sticky_next_id and not optional:
             keep = next((r for r in late if r["id"] == req.sticky_next_id), None)
             if keep and merit(keep) >= merit(best) - 6:
                 best = keep
@@ -362,7 +365,7 @@ def plan(req: TripRequest) -> Dict:
             "detour_km": round(dkm, 1), "detour_source": detour[best["id"]][2],
             "arrive_clock": arr_txt, "depart_clock": dep_txt,
             "reason": (best["reasons"] or ["best balance of distance, charging speed and reliability"])[0],
-            "charge_kw": round(kw, 1), "charge_kw_assumed": kw_assumed,
+            "charge_kw": round(kw, 1), "charge_kw_assumed": kw_assumed, "optional": optional,
             "unconfirmed": best["eligibility"] == "verify" or best.get("data_quality") != "confirmed",
         })
         if best["eligibility"] == "verify":
@@ -409,12 +412,17 @@ def plan(req: TripRequest) -> Dict:
         s1 = stops[0]
         low = s1["arrival_pct"] - req.reserve_pct < 6
         alert = {"level": "charge_now" if low else "plan",
-                 "message": f"{len(stops)} charging stop{'s' if len(stops) > 1 else ''} needed. First: "
-                            f"{s1['station']['name']} in {s1['km_from_here']:.0f} km."}
+                 "message": (f"Charging stop added, as you asked: {s1['station']['name']} in {s1['km_from_here']:.0f} km "
+                             f"({s1['detour_km']:.1f} km detour)." if s1.get("optional") else
+                             f"{len(stops)} charging stop{'s' if len(stops) > 1 else ''} needed. First: "
+                             f"{s1['station']['name']} in {s1['km_from_here']:.0f} km.")}
         speech = (f"Route to {dest_name} is {remaining_km:.0f} kilometres. You need {len(stops)} charging "
                   f"stop{'s' if len(stops) > 1 else ''}. First, {s1['station']['name']}, in {s1['km_from_here']:.0f} "
                   f"kilometres; you'd arrive with about {s1['arrival_pct']:.0f} percent and charge to "
                   f"{s1['charge_to_pct']} percent. Estimated arrival at {dest_name} {eta_txt}.")
+        if s1.get("optional"):
+            speech = (f"Okay, I've added a charging stop: {s1['station']['name']}, in {s1['km_from_here']:.0f} kilometres, "
+                      f"about {s1['detour_km']:.0f} kilometres off your route. Estimated arrival at {dest_name} {eta_txt}.")
     corridor = [{k: r[k] for k in ("id", "name", "operator", "lat", "lng", "power_kw", "connectors", "count",
                                      "price_per_kwh", "price_estimated", "price_source", "eligibility", "score", "road_km",
                                      "arrival_pct", "wait_min", "charge_min", "cost_inr", "detour_km", "along_km",

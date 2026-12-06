@@ -101,7 +101,7 @@ ul.why li.con::before{content:"!";color:var(--warn);left:4px}
 .navbanner .nb-then{background:#0a5034;padding:4px 12px;font-size:12px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .navbanner .nb-then svg{width:14px;height:14px;flex:none}
 /* while navigating, the battery panel tucks below the banner on narrow screens instead of sitting under it */
-@media (max-width:900px){#mapwrap.navigating .dash{display:none}}   /* battery is in the bottom bar */
+@media (max-width:900px){#mapwrap.navigating .dash,#mapwrap.navigating .legend{display:none}}   /* battery is in the bottom bar */
 .etabar{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:1001;background:#fff;color:#1f2a24;border-radius:999px;
   box-shadow:0 4px 16px rgba(0,0,0,.3);padding:8px 8px 8px 18px;display:flex;align-items:center;gap:12px;font-family:Manrope,system-ui,sans-serif;white-space:nowrap}
 .etabar b{color:#0f8a4f;font-size:17px}
@@ -452,8 +452,10 @@ input[type=range]{accent-color:#0b6e4f}
 @keyframes wMic{70%{box-shadow:0 0 0 10px rgba(231,199,102,0)}}
 @keyframes wTile{50%{margin-top:-10px}}
 @media (max-width:900px){.w-grid{grid-template-columns:1fr;padding:28px 22px;overflow-y:auto;align-content:start}
-  .w-show{order:-1;min-height:330px;height:330px}.w-scene{transform:scale(.68) rotateX(6deg) rotateY(-22deg)}
-  .w-copy h1{margin-top:14px}.t1{left:-110px}.t2{right:-120px}.t3{left:-60px}}
+  .w-show{min-height:340px;height:340px;overflow:hidden;place-items:start center;padding-top:6px}.w-scene{transform-origin:50% 0;transform:scale(.68) rotateX(6deg) rotateY(-22deg)}
+  .w-copy h1{margin-top:14px}.t1{left:-40px;top:40px}.t2{right:-50px}.t3{left:-20px;bottom:10px}}
+@media (max-width:520px){.w-grid{height:auto;min-height:100%;gap:6px;grid-auto-rows:auto}.w-copy h1{font-size:40px;margin:12px 0 12px}.w-lead{font-size:15px;margin-bottom:16px}
+  .w-feats{gap:8px;margin-bottom:18px}.w-feats span{display:none}.w-go{width:100%}.t3{display:none}}
 @media (prefers-reduced-motion:reduce){.welcome *{animation:none!important}}
 
 /* guided tour */
@@ -1228,6 +1230,7 @@ function renderTrip() {
 function setMode(mode) {
   if (mode !== "trip" && TRIP.active) stopTripRide(true);
   S.mode = mode;
+  if (mode !== "trip") { $("navBanner").hidden = true; $("etaBar").hidden = true; $("mapwrap").classList.remove("navigating"); }
   for (const [id, m] of [["modeSim", "sim"], ["modeLive", "live"], ["modeTrip", "trip"]]) {
     $(id).classList.toggle("on", mode === m); $(id).setAttribute("aria-selected", mode === m);
   }
@@ -2324,7 +2327,18 @@ $("wGo").onclick = () => {
 async function autoLocate() {
   if (TRIP.origin || TRIP.active) return;
   try { const pt = await gpsOnce(12000); if (!TRIP.origin && !TRIP.active) { setTripOrigin(pt, "My location"); map.setView(pt, 14); } }
-  catch (_) { /* no permission: the trip asks again, or the user taps the map */ }
+  catch (_) { return; /* no permission: the trip asks again, or the user taps the map */ }
+  // live location: the blue dot keeps following you (and the trip starts from where you really are)
+  if (TRIP.here == null && "geolocation" in navigator) {
+    TRIP.here = navigator.geolocation.watchPosition((pos) => {
+      const pt = [pos.coords.latitude, pos.coords.longitude];
+      LIVE.last = pt;
+      if (TRIP.active || TRIP.originLabel !== "My location") return;      // a ride follows GPS itself; a typed start stays
+      TRIP.origin = pt;
+      if (originMarker) originMarker.setLatLng(pt);
+      if (!TRIP.plan) { S.carFrom = S.carTo = pt; S.carT0 = performance.now(); car.setLatLng(pt); }
+    }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+  }
 }
 // 3D tilt follows the pointer (or the phone's motion), gold particle field, live charging ring
 (() => {
@@ -2559,6 +2573,7 @@ function convAppState() {
   const st = { mode: S.mode, car: v.name, battery_pct_estimated: Math.round(soc), reserve_pct: +$("reserve").value,
     range_km_before_reserve_estimated: Math.max(0, Math.round((soc - +$("reserve").value) / 100 * v.battery_kwh * 1000 / wh)),
     preference: S.preset, ride_active: !!TRIP.active };
+  if (S.mode === "trip" && !TRIP.socKnown) { st.battery_pct_estimated = "unknown: ask the driver"; delete st.range_km_before_reserve_estimated; }
   if (p) {
     st.destination = p.destination.name;
     st.remaining_km = p.route.remaining_km; st.remaining_min = p.route.remaining_min;
@@ -2583,8 +2598,11 @@ async function convTurn(text) {
     try { await handleUtterance(text); } catch (_) {}            // the existing logic applies the change
     const applied = (CONV.capture || []).join(" "); CONV.capture = null;
     let reply = applied;
-    try { const r = await api("/api/chat", { text, applied, state: convAppState() }, { timeout: 7000, retries: 0 }); reply = r.reply || applied; }
-    catch (_) {}                                                   // no network / server error: the rule reply
+    // a question Chiku must ask (battery, destination, "did you mean…?") is said exactly, never reworded by the AI
+    if (!(applied && CTX.awaiting)) {
+      try { const r = await api("/api/chat", { text, applied, state: convAppState() }, { timeout: 7000, retries: 0 }); reply = r.reply || applied; }
+      catch (_) {}                                                 // no network / server error: the rule reply
+    }
     convReply(reply || "Sorry, I didn't catch that. Could you say it again?");
   } finally { CONV.capture = null; CONV.busy = false; }
 }
