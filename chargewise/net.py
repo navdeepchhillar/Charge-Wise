@@ -81,8 +81,23 @@ def status() -> Dict[str, Dict]:
     with _lock:
         items = dict(_fails)
     now = time.time()
-    return {h: {"consecutive_failures": n, "circuit_open": n >= BREAKER_FAILS and now - t < BREAKER_COOLDOWN_S}
-            for h, (n, t) in items.items()}
+    return {h: {"consecutive_failures": n, "circuit_open": n >= BREAKER_FAILS and now - t < BREAKER_COOLDOWN_S,
+                "last_error": _last_err.get(h)} for h, (n, t) in items.items()}
+
+
+_last_err: Dict[str, str] = {}
+
+
+def _error_text(e: "urllib.error.HTTPError") -> str:
+    """HTTP code + the API's own error message (e.g. "Invalid API Key"), never request headers or keys."""
+    msg = ""
+    try:
+        j = json.loads(e.read().decode(errors="ignore") or "{}")
+        err = j.get("error") if isinstance(j, dict) else None
+        msg = (err.get("message") if isinstance(err, dict) else err) or ""
+    except Exception:  # noqa: BLE001
+        pass
+    return f"HTTP {e.code}" + (f": {str(msg)[:160]}" if msg else "")
 
 
 def _pace(host: str) -> None:
@@ -152,7 +167,7 @@ def get_json(url: str, *, params: Optional[Dict] = None, body: Optional[bytes] =
             _cache_put(key, data)
             return Result(data)
         except urllib.error.HTTPError as e:
-            last = f"HTTP {e.code}"
+            last = _error_text(e)
             if e.code not in (429, 500, 502, 503, 504) or attempt == retries:
                 break
             ra = e.headers.get("Retry-After") if e.headers else None
@@ -164,6 +179,7 @@ def get_json(url: str, *, params: Optional[Dict] = None, body: Optional[bytes] =
                 break
             time.sleep(0.4 * 2 ** attempt + random.uniform(0, 0.2))
     _record(host, False)
+    _last_err[host] = last or "failed"
     if cached is not None:
         return Result(cached, cached=True, stale=True)
     raise UpstreamError(host, last or "failed")
